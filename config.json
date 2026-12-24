@@ -1,6 +1,6 @@
 {
-  "version": 6,
-  "announcement": "玻璃助手 2.7.2：neteaseGlass 修饰器与深色通透样式；全部热更新配置化，首页已适配抽屉分组。",
+  "version": 7,
+  "announcement": "玻璃助手 2.8.0：统计卡/分组抽屉/App行新UI，真实146数据与搜索；全部热更新配置化。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -163,7 +163,7 @@
         "title": "系统",
         "subtitle": "全局开关",
         "visible": true,
-        "drawer": false,
+        "drawer": true,
         "defaultExpanded": true,
         "order": 1
       },
@@ -172,7 +172,7 @@
         "title": "实验适配",
         "subtitle": "二级分组 · 热更新方案",
         "visible": true,
-        "drawer": false,
+        "drawer": true,
         "defaultExpanded": true,
         "order": 2
       }
