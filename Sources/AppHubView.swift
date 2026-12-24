@@ -17,6 +17,10 @@ struct AppHubView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     if hot.ui?.showHero ?? true { hero }
+                    if hot.ui?.showGlassPreview ?? true {
+                        NeteaseStyleGlassCard(title: hot.ui?.glassPreviewTitle ?? "晚风寄语",
+                                              subtitle: hot.ui?.glassPreviewText ?? "毛玻璃效果已适配 · 侧边栏与悬浮窗正常")
+                    }
                     if hot.config?.features?.showAnnouncementOnHome ?? false,
                        let a = hot.config?.announcement {
                         GlassCard { Text(a).font(.footnote).foregroundStyle(.secondary) }

@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "announcement": "玻璃助手 2.7.0：全部热更新配置化，首页已适配抽屉分组；改 config 即可更新，不用重装。",
+  "version": 5,
+  "announcement": "玻璃助手 2.7.1：原生 Liquid Glass 卡片与玻璃按钮组；全部热更新配置化，首页已适配抽屉分组。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -183,7 +183,10 @@
     "hiddenBundleIDs": [],
     "pinnedBundleIDs": [],
     "moduleOrder": [],
-    "moduleOverrides": {}
+    "moduleOverrides": {},
+    "showGlassPreview": true,
+    "glassPreviewTitle": "晚风寄语",
+    "glassPreviewText": "毛玻璃效果已适配 · 侧边栏与悬浮窗正常"
   },
   "author": {
     "name": "Tong",
