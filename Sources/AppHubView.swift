@@ -50,6 +50,7 @@ struct AppHubView: View {
                 }
             } message: { Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt")) }
             .onAppear {
+                ChristmasAppIcon.apply(ui: hot.ui)
                 guard !christmasScheduled else { return }
                 christmasScheduled = true
                 let cal = Calendar.current; let now = Date()
@@ -88,6 +89,7 @@ struct AppHubView: View {
             .task {
                 AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
                 await hot.refresh()
+                ChristmasAppIcon.apply(ui: hot.ui)
             }
         }
     }
