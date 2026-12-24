@@ -194,9 +194,9 @@ struct SnowCapView: View {
         // 雪堆上的雪点：浅蓝小点 + 白色高光点，种子固定
         for i in 0..<42 {
             var rng = SeededRNG(seed: UInt64(i &* 2246822519 &+ 77))
-            let x = (0.04 + rng.next() * 0.92) * w
-            let y = (0.48 + rng.next() * 0.42) * h
-            let r = 0.9 + rng.next() * 1.5
+            let x = CGFloat(0.04 + rng.next() * 0.92) * w
+            let y = CGFloat(0.48 + rng.next() * 0.42) * h
+            let r = CGFloat(0.9 + rng.next() * 1.5)
             let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             ctx.fill(dot, with: .color(i % 3 == 0
                 ? Color(red: 0.78, green: 0.86, blue: 0.96)
@@ -206,7 +206,7 @@ struct SnowCapView: View {
         guard let time else { return }
         for flake in landings {
             let p = ((time / flake.cycle) + flake.phase).truncatingRemainder(dividingBy: 1)
-            let landY = flake.landY * h
+            let landY = CGFloat(flake.landY) * h
             let y: CGFloat
             let opacity: Double
             if p < 0.25 {
@@ -220,8 +220,8 @@ struct SnowCapView: View {
                 y = landY
                 opacity = 1 - (p - 0.75) / 0.25
             }
-            let x = flake.x * w + (p < 0.25 ? sin(time * 1.6 + flake.phase * 6.28) * 3 : 0)
-            let r = flake.r * (p >= 0.25 ? 1.25 : 1) // 落定后摊开一点，像积住的雪点
+            let x = CGFloat(flake.x) * w + (p < 0.25 ? CGFloat(sin(time * 1.6 + flake.phase * 6.28) * 3) : 0)
+            let r = CGFloat(flake.r * (p >= 0.25 ? 1.25 : 1)) // 落定后摊开一点，像积住的雪点
             ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.75, width: r * 2, height: r * 1.5)),
                      with: .color(.white.opacity(opacity)))
         }
