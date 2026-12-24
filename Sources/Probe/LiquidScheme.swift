@@ -36,7 +36,35 @@ enum LiquidScheme {
             out += ["player_liquid_glass", "mini_player_glass", "floating_player_glass",
                     "music_liquid_glass", "now_playing_glass", "playback_bar_glass"]
         }
+        out += patternKeys(bundle: bundle)
         var seen = Set<String>()
         return out.filter { !ProbeStore.isConflictKey($0) && seen.insert($0).inserted }
+    }
+
+    /// 按已有适配方案的命名规律泛化（方法来自已验证模块，键名是自写猜测）：
+    /// 微信 clicfg_ios26_*_enabled、B站 dd.*.enabled、点评 enable_home_*、
+    /// 小红书 ios_*_liquid_glass_adapter/_adapt_enable、TikTok *_liquid_glass_enabled、
+    /// X *LiquidGlass*PersistedGate、企业微信 *LegacyUIKitAppearanceForceEnabled。
+    static func patternKeys(bundle: String) -> [String] {
+        var out = [
+            "clicfg_ios26_liquid_glass_enabled", "clicfg_ios27_liquid_glass_enabled",
+            "clicfg_liquid_glass_enabled", "dd.liquid_glass.enabled", "dd.glass.enabled",
+            "enable_home_liquid_glass", "enable_home_glass", "home_liquid_glass_enabled",
+            "ios_liquid_glass_adapter", "ios_liquid_glass_adapter_enable",
+            "ios_liquid_glass_adapt_enable", "ios_duo_glass_enable",
+            "ios_glass_adapter_enable", "liquid_glass_adapter_enable",
+            "LiquidGlassPersistedGate", "liquidGlassPersistedGate",
+            "LegacyUIKitAppearanceForceEnabled", "UIKitAppearanceForceEnabled",
+            "tux_liquid_glass_enabled", "ttk_liquid_glass_enabled",
+            "glassGate", "glassUI", "liquidGlassGate",
+            "feature_liquid_glass_enabled", "ab_liquid_glass_enabled",
+            "experiment_liquid_glass_enabled", "gray_liquid_glass_enabled"
+        ]
+        for token in brandTokens(bundle) {
+            out += ["ios_\(token)_liquid_glass_adapter", "ios_\(token)_liquid_glass_enable",
+                    "\(token).liquid_glass.enabled", "\(token)_home_liquid_glass",
+                    "enable_\(token)_home_liquid_glass"]
+        }
+        return out
     }
 }
