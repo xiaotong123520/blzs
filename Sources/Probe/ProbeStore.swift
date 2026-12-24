@@ -949,7 +949,7 @@ struct ProbeStore {
         // 内置候选键 + 热更新 config 远程方案键（网易云等未实现液态靠改
         // config.json 更新方案，不用发新包）；冲突键一律过滤、去重保序。
         var seen = Set<String>()
-        return (experimentCandidateKeys + HotUpdateStore.shared.remoteKeys(for: bundle))
+        return (experimentCandidateKeys + LiquidScheme.keys(for: bundle) + HotUpdateStore.shared.remoteKeys(for: bundle))
             .filter { !isConflictKey($0) && seen.insert($0).inserted }
     }
 
