@@ -125,7 +125,7 @@ struct AppHubView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section(GL("开源许可")) {
-                    Link(GL("玻璃助手 · 作者 Tong · 微信 CintaLt"), destination: URL(string: "https://github.com/xiaotong123520/blzs")!)
+                    Link(destination: URL(string: "https://github.com/xiaotong123520/blzs")!) { Text("玻璃助手 · 作者 Tong · 微信 CintaLt").foregroundStyle(.blue) }
                     Link(GL("WCDuoGlass · 上游项目"), destination: URL(string: "https://github.com/PIE-xu/WCDuoGlass")!)
                     Link(GL("WBDuoGlass · 作者 QQ1828848182"), destination: URL(string: "https://github.com/QQ1828848182/WBDuoGlass")!)
                     Link(GL("WQ Files · hotd0g 接入参考"), destination: URL(string: "https://github.com/kolbicz/WQFiles")!)
