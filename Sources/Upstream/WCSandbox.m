@@ -392,6 +392,8 @@ NSDictionary<NSString *, id> *WCSandboxEnvironment(void) {
         @"hotdogCarrier": @(carrierReady),
         @"hotdogStatus": hotdogStatus,
         @"hotdogIdentityProblem": wq_hotdog_identity_problem() ?: @"",
+        @"bundleID": NSBundle.mainBundle.bundleIdentifier ?: @"",
+        @"isClone": @(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.ssdsl.qqglasshelper"]),
     };
 }
 

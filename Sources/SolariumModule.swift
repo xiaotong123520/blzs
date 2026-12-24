@@ -27,28 +27,57 @@ enum SolariumStore {
         NSError(domain: "SolariumGlass", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
+    /// 多开副本替代路径：逐个尝试不同授权目标（worse_query 优先、
+    /// hotd0g 兜底都在 WCGrantAccess 内），任一能真正读到全局偏好文件
+    /// 就用它。全部失败才报人话原因。尝试结果记入访问日志可复制排查。
+    private static let grantCandidates = [
+        "/var/mobile/Library/Preferences",
+        "/private/var/mobile/Library/Preferences",
+        "/var/mobile/Library",
+        "/private/var/mobile/Library",
+        "/var/mobile/Library/Preferences/.GlobalPreferences.plist",
+        "/private/var/mobile/Library/Preferences/.GlobalPreferences.plist",
+        "/private/var/mobile"
+    ]
     private static func withAccess<T>(_ operation: () throws -> T) throws -> T {
-        var method: NSString?
-        let handle = WCGrantAccess(preferencesDir, &method)
-        guard handle >= 0 else {
-            // 人话原因：系统偏好目录不在任何 App 容器里，worse_query 给不了
-            // token 是正常的（no token 不是 worse_query 坏了）；这条路只能靠
-            // hotd0g。hotd0g 签名不认时选书签也救不了，必须重签保持原
-            // Bundle ID 与原 App Groups；载体缺失时才去选“我的 iPhone”文件夹。
-            let identity = GlassSandboxEnvironment()["hotdogIdentityProblem"] as? String ?? ""
-            var text = GL("系统 Solarium 开不了：它要写系统偏好目录，这个目录不在 App 容器里，worse_query 给不了权限（日志里的 no token 是正常的，其它 App 功能不受影响），只能靠 hotd0g。")
-            if !identity.isEmpty {
-                text += "\n" + identity
+        var attempts: [String] = []
+        for candidate in grantCandidates {
+            var method: NSString?
+            let handle = WCGrantAccess(candidate, &method)
+            if handle >= 0 {
+                // 拿到 token 还要验证真的覆盖目标文件，否则换下一条路径。
+                let readable = FileManager.default.isReadableFile(atPath: plistPath)
+                    || (try? Data(contentsOf: URL(fileURLWithPath: plistPath))) != nil
+                if readable {
+                    GlassSandboxRecordDiagnostic(GL("Solarium 授权成功：\(candidate) -> \(method as String? ?? "")"))
+                    defer { WCReleaseAccess(handle) }
+                    return try operation()
+                }
+                attempts.append("\(candidate)：拿到 token 但读不到全局偏好文件")
+                WCReleaseAccess(handle)
             } else {
-                text += GL("\n可行路径：到任一 App 的“连接与签名设置”里，在 hotd0g 本地载体选择“我的 iPhone”下的文件夹（FileProvider 书签），再回来重试；若仍失败，重签时保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID。")
+                attempts.append("\(candidate)：\(method as String? ?? "grant failed")")
             }
-            if let detail = method as String?, !detail.isEmpty {
-                text += "\n" + GL("技术细节：") + detail
-            }
-            throw issue(text)
         }
-        defer { WCReleaseAccess(handle) }
-        return try operation()
+        GlassSandboxRecordDiagnostic(GL("Solarium 全部授权路径失败：\n") + attempts.joined(separator: "\n"))
+        // 人话原因：系统偏好目录不在任何 App 容器里，worse_query 给不了
+        // token 是正常的（no token 不是 worse_query 坏了）；这条路只能靠
+        // hotd0g。FileProvider 书签只是 hotd0g 的载体，签名 ID 对不上时
+        // siriactionsd 在连接层就切断，选书签也救不了多开副本。
+        let env = GlassSandboxEnvironment()
+        let identity = env["hotdogIdentityProblem"] as? String ?? ""
+        let isClone = env["isClone"] as? Bool ?? false
+        var text = GL("系统 Solarium 开不了：已逐条试过 Preferences 目录、父目录和全局偏好文件本身的授权（worse_query 与 hotd0g），全部拿不到权限。它要写系统偏好目录，这个目录不在 App 容器里，worse_query 给不了 token 是正常的，其它 App 功能不受影响。")
+        if isClone {
+            text += GL("\n这是多开副本：多开改了 Bundle ID，hotd0g 被系统切断是系统层限制，主包没坏。请用原包（com.ssdsl.qqglasshelper）打开系统 Solarium 开关，开一次全局生效，多开副本里不用再开。")
+        }
+        if !identity.isEmpty {
+            text += "\n" + identity
+        } else if !isClone {
+            text += GL("\n可行路径：到任一 App 的“连接与签名设置”里，在 hotd0g 本地载体选择“我的 iPhone”下的文件夹（FileProvider 书签），再回来重试；若仍失败，重签时保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID。")
+        }
+        text += "\n" + GL("技术细节：") + attempts.joined(separator: "；")
+        throw issue(text)
     }
 
     private static func readPlist() throws -> [String: Any] {
@@ -157,6 +186,10 @@ struct SolariumModuleView: View {
                 .disabled(model.busy)
                 Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。此功能只能靠 hotd0g（worse_query 给不了系统目录权限）；hotd0g 签名不认时需重签保持原 Bundle ID 与原 App Groups。"))
                     .font(.footnote).foregroundStyle(.secondary)
+                if (GlassSandboxEnvironment()["isClone"] as? Bool) == true {
+                    Text(GL("当前是多开副本：系统开关请用原包打开，开一次全局生效；多开里 hotd0g 被系统切断属正常，主包没坏。"))
+                        .font(.footnote).foregroundStyle(.orange)
+                }
                 Text(GL("三键出处：huami1314/Facet 与 Mikasa-san/Samae（均为 GPL-3.0）逐键一致；本模块为自写实现，未真机验证。开启前自动备份原值，关闭即还原。"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
