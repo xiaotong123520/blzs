@@ -174,7 +174,10 @@ struct QQModuleView: View {
         GlassCard {
             Label(GL("操作前，请从后台完全退出 QQ"), systemImage: "rectangle.portrait.and.arrow.right")
                 .font(.subheadline.weight(.medium))
-            Text(GL("完成后重新打开 QQ，使用普通模式和默认主题。更换账号时，回到这里为对应 QQ 号单独开启。"))
+            if let warning = model.gateWarning {
+                        Text(warning).font(.footnote).foregroundStyle(.orange)
+                    }
+                    Text(GL("完成后重新打开 QQ，使用普通模式和默认主题。更换账号时，回到这里为对应 QQ 号单独开启。"))
                 .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
         }
     }

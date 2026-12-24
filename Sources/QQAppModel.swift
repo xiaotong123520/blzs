@@ -10,9 +10,11 @@ struct QQAccount: Identifiable, Sendable {
     let error: String
     let canRestore: Bool
     var id: String { uin }
+    var gateBlocked = false
     var enabled: Bool { grayEnabled && userEnabled && styleEnabled }
     var stateText: String {
         if !readable { return GL("暂不可读取") }
+        if enabled && gateBlocked { return GL("键已写入，当前系统不生效") }
         if enabled { return GL("已开启") }
         if grayEnabled && userEnabled { return GL("待开启系统开关样式") }
         if grayEnabled { return GL("选项已开放") }
@@ -83,6 +85,20 @@ final class QQAppModel: ObservableObject {
     @Published var lastChecked: Date?
 
     var current: QQAccount? { accounts.first { $0.uin == selectedAccount } }
+    /// QQ 9.3.95 起液态玻璃需 iOS 27+（GlassForSlabs 记录）；iOS 26 上
+    /// 键写对了 QQ 也不渲染，不能报“已开启”。
+    var systemGateBlocked: Bool {
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        let parts = version.split(separator: ".").compactMap { Int($0) }
+        guard parts.count >= 3 else { return false }
+        let qqAtLeast9395 = (parts[0], parts[1], parts[2]) >= (9, 3, 95)
+        return qqAtLeast9395 && major < 27
+    }
+    var gateWarning: String? {
+        guard systemGateBlocked else { return nil }
+        let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        return GL("QQ \(version) 的液态玻璃需要 iOS 27 或更高版本，当前 iOS \(major) 上键写进去也不生效，界面不会变。这不是没写成功；升级系统后重新开启即可。")
+    }
     var cacheComplete: Bool { cacheKnown && cacheMissing == 0 }
     var canOperate: Bool { !busy && current?.readable == true && !container.isEmpty }
 
@@ -108,8 +124,11 @@ final class QQAppModel: ObservableObject {
     }
     private func apply(_ snapshot: StoreSnapshot) {
         accounts = snapshot.accounts
-        container = snapshot.container
         version = snapshot.version
+        if systemGateBlocked {
+            accounts = accounts.map { var a = $0; a.gateBlocked = true; return a }
+        }
+        container = snapshot.container
         theme = snapshot.theme
         cacheTotal = snapshot.cacheTotal
         cacheMissing = snapshot.cacheMissing
@@ -189,6 +208,7 @@ final class QQAppModel: ObservableObject {
             message = result.message
             let state = await GlassWorker.shared.run { StoreSnapshot(QQGlassInspect(root) as NSDictionary) }
             if state.ok { apply(state) }
+            if enabled, let warning = gateWarning { message = warning }
         } else { error = result.message }
     }
     func repairCache() async {
