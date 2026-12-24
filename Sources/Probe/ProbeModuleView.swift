@@ -212,24 +212,10 @@ struct ProbeModuleView: View {
                 }
                 searchField
                 // 分组：已适配（已验证正式键）/ 实验适配（自写方案，全软件）
-                ForEach([(GL("已适配"), filteredApps.filter { app in ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } }),
-                         (GL("实验适配（自写方案）"), filteredApps.filter { app in !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })],
-                        id: \.0) { group in
-                    if !group.1.isEmpty {
-                        HStack {
-                            Text(group.0).font(.title3.weight(.bold))
-                            Text("\(group.1.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Spacer()
-                        }.padding(.top, 6)
-                        ForEach(group.1) { app in
-                            NavigationLink {
-                                ProbeAppDetailView(app: app, model: model)
-                            } label: {
-                                appRow(app)
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }
+                groupSection(title: GL("已适配"),
+                             apps: filteredApps.filter { app in ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })
+                groupSection(title: GL("实验适配（自写方案）"),
+                             apps: filteredApps.filter { app in !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })
                 if filteredApps.isEmpty {
                     Text(GL("没有匹配的 App")).font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 18)
@@ -252,6 +238,24 @@ struct ProbeModuleView: View {
         }
         .sheet(isPresented: $showLog) { ModuleLogSheet(title: GL("操作日志"), log: model.log) }
         .sheet(isPresented: $showConnection) { connectionSheet }
+    }
+
+    @ViewBuilder
+    private func groupSection(title: String, apps: [ProbeApp]) -> some View {
+        if !apps.isEmpty {
+            HStack {
+                Text(title).font(.title3.weight(.bold))
+                Text("\(apps.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer()
+            }.padding(.top, 6)
+            ForEach(apps) { app in
+                NavigationLink {
+                    ProbeAppDetailView(app: app, model: model)
+                } label: {
+                    appRow(app)
+                }.buttonStyle(.plain)
+            }
+        }
     }
 
     private var searchField: some View {
