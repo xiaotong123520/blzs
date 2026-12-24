@@ -106,10 +106,10 @@ final class AppRegistry: ObservableObject {
                            capabilities: ["全局三键", "备份原值", "重启生效"],
                            iconStyle: .symbol,
                            makeDestination: { AnyView(SolariumModuleView(model: solarium).tint(Color(red: 0.35, green: 0.55, blue: 0.95))) }),
-            GlassAppModule(id: "probe.experiment-keys", title: "实验键探测",
-                           subtitle: "无公开已验证键，命中才写",
+            GlassAppModule(id: "probe.experiment-keys", title: "全部 App 实验",
+                           subtitle: "130 个 App 大卡片，强行写入适配所有软件",
                            symbol: "magnifyingglass", tint: ProbeModuleModel.tint,
-                           capabilities: ["只读扫描", "命中才写", "写前备份"],
+                           capabilities: ["强行写入", "只读扫描", "备份还原"],
                            iconStyle: .symbol,
                            makeDestination: { AnyView(ProbeModuleView().tint(ProbeModuleModel.tint)) })
         ]

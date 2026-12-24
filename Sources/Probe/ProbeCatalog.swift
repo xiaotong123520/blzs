@@ -61,6 +61,17 @@ enum ProbeCatalog {
     }
 
     /// 130 个「仅探测模式」App：前 39 个与 research-apps.md 一致，后 91 个为 2.3.0 新增（Bundle ID 经 iTunes Search API 核实，2026-12-24）。
+    /// 已验证正式模块也纳入强行写入适配（实验候选键同样可写，备份还原）。
+    static let verifiedApps: [ProbeApp] = [
+        ("QQ","com.tencent.mqq"),("哔哩哔哩","tv.danmaku.bilianime"),("bilibili 国际版","com.bilibili.inter"),
+        ("TikTok","com.zhiliaoapp.musically"),("Instagram","com.burbn.instagram"),("Facebook","com.facebook.Facebook"),
+        ("Messenger","com.facebook.Messenger"),("WeChat","com.tencent.xin"),("X","com.atebits.Tweetie2"),
+        ("京东","com.360buy.jdmobile"),("微博","com.sina.weibo"),("淘宝","com.taobao.taobao4iphone"),
+        ("小红书","com.xingin.discover"),("企业微信","com.tencent.ww"),("大众点评","com.dianping.dpscope"),
+        ("YouTube","com.google.ios.youtube")
+    ].map { ProbeApp(name: $0.0, bundleID: $0.1, bundleIDSource: .publicList, priority: .high,
+                     scanHint: "已验证正式键见首页模块；此处强行写入实验候选键") }
+    static var allApps: [ProbeApp] { verifiedApps + apps }
     static let apps: [ProbeApp] = [
         ProbeApp(name: "抖音", bundleID: "com.ss.iphone.ugc.Aweme", bundleIDSource: .publicList,
                  priority: .high,

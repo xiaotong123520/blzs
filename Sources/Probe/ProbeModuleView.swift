@@ -168,8 +168,8 @@ struct ProbeModuleView: View {
 
     private var filteredApps: [ProbeApp] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !query.isEmpty else { return ProbeCatalog.apps }
-        return ProbeCatalog.apps.filter {
+        guard !query.isEmpty else { return ProbeCatalog.allApps }
+        return ProbeCatalog.allApps.filter {
             $0.name.lowercased().contains(query) || ($0.bundleID?.lowercased().contains(query) ?? false)
         }
     }
@@ -236,25 +236,28 @@ struct ProbeModuleView: View {
     }
 
     private func appRow(_ app: ProbeApp) -> some View {
+        // 与首页一致的大卡片：真实图标 + 大标题 + 说明 + 能力标签
         GlassCard {
             HStack(spacing: 14) {
                 RemoteAppIcon(bundleID: app.bundleID, placeholderSymbol: "magnifyingglass",
                               tint: app.canProbe ? tint : Color.secondary)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(app.name).font(.system(size: 21, weight: .bold, design: .rounded))
+                    Text(app.name).font(.system(size: 23, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
-                    Text(app.bundleID ?? GL("Bundle ID 待核实"))
-                        .font(.caption.monospaced()).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
-                    HStack(spacing: 6) {
-                        if let label = app.priority.label { badge(label, color: tint) }
-                        if app.bundleIDSource != .publicList { badge(GL("待核实"), color: .orange) }
-                        if !app.canProbe { badge(GL("不可扫描"), color: .secondary) }
-                    }
+                    Text(GL("为这个应用强行写入液态玻璃实验"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            HStack(spacing: 6) {
+                badge(GL("强行写入"), color: .orange)
+                badge(GL("只读扫描"), color: tint)
+                badge(GL("备份还原"), color: tint)
+                if let label = app.priority.label { badge(label, color: tint) }
+                if !app.canProbe { badge(GL("不可扫描"), color: .secondary) }
+            }.padding(.top, 3)
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(GL("打开\(app.name)的实验键探测"))
