@@ -33,7 +33,7 @@ struct InstagramModuleView: View {
                     Button { showConnection = true } label: {
                         Label(GL("连接与签名设置"), systemImage: "slider.horizontal.3").font(.footnote)
                     }.disabled(model.busy)
-                    Text(GL("基于 WCDuoGlass · GPL-3.0-or-later")).font(.system(size: 10)).foregroundStyle(.tertiary)
+                    Text(GL("基于 WCDuoGlass · GPL-3.0-or-later · 作者 Tong · 微信 CintaLt")).font(.system(size: 10)).foregroundStyle(.tertiary)
                 }.padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 30)
         }

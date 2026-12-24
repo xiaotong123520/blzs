@@ -52,7 +52,7 @@ struct WeiboModuleView: View {
                     Button { showConnection = true } label: {
                         Label(GL("连接与签名设置"), systemImage: "slider.horizontal.3").font(.footnote)
                     }
-                    Text(GL("作者 QQ1828848182 · github.com/QQ1828848182/WBDuoGlass · GPL-3.0"))
+                    Text(GL("作者 QQ1828848182 · github.com/QQ1828848182/WBDuoGlass · GPL-3.0 · 作者 Tong · 微信 CintaLt"))
                         .font(.system(size: 10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
                 }.padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 30)

@@ -152,6 +152,11 @@ struct SolariumModuleView: View {
             if let error = model.error {
                 Section { Text(error).font(.footnote).foregroundStyle(.red) }
             }
+            Section {
+                Text(GL("基于 Facet / Samae · GPL-3.0 · 作者 Tong · 微信 CintaLt"))
+                    .font(.system(size: 10)).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .navigationTitle(GL("系统 Solarium"))
         .task { await model.refresh() }
