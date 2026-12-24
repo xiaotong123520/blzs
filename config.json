@@ -1,6 +1,6 @@
 {
-  "version": 9,
-  "announcement": "热更新 v9：实验模式键数收紧（网易云从187键降到约40键），冲突键继续排除；hotd0g签名不认/Solarium人话提示需装2.8.2新包。",
+  "version": 10,
+  "announcement": "热更新 v10：所有分组都做抽屉（已适配/系统/实验适配可折叠）；实验二级分类抽屉需装新包。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -161,7 +161,7 @@
         "title": "系统",
         "subtitle": "全局开关",
         "visible": true,
-        "drawer": false,
+        "drawer": true,
         "defaultExpanded": true,
         "order": 1
       },
@@ -170,7 +170,7 @@
         "title": "实验适配",
         "subtitle": "二级分组 · 热更新方案",
         "visible": true,
-        "drawer": false,
+        "drawer": true,
         "defaultExpanded": true,
         "order": 2
       }
