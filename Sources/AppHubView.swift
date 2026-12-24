@@ -232,7 +232,6 @@ struct AppHubView: View {
                     title: Self.festivalGreeting,
                     message: GL("🎄🎄🎄\n玻璃助手 · 作者 Tong · 微信 CintaLt"),
                     buttonTitle: GL("好"),
-                    countdownSeconds: 10,
                     accessibilityIdentifier: "christmasPopup",
                     confirmAccessibilityIdentifier: "christmasPopupConfirm"
                 ) {
@@ -250,7 +249,6 @@ struct AppHubView: View {
                     title: GL("新公告"),
                     message: text,
                     buttonTitle: GL("确定"),
-                    countdownSeconds: 10,
                     messageScrollable: true,
                     accessibilityIdentifier: "announcementPopup",
                     confirmAccessibilityIdentifier: "announcementPopupConfirm"
