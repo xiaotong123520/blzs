@@ -61,7 +61,10 @@ struct AppHubView: View {
             }
             .sheet(isPresented: $showAbout) { aboutSheet }
             .sheet(isPresented: $showSettings) { LanguageSettingsView() }
-            .task { await hot.refresh() }
+            .task {
+                AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
+                await hot.refresh()
+            }
         }
     }
 
@@ -128,7 +131,8 @@ struct AppHubView: View {
         GlassCard {
             HStack(spacing: 14) {
                 if module.id.contains(".") && !module.id.hasPrefix("probe.") && !module.id.hasPrefix("system.") {
-                    RemoteAppIcon(bundleID: module.id, placeholderSymbol: module.symbol, tint: module.tint)
+                    RemoteAppIcon(bundleID: module.id, placeholderSymbol: module.symbol, tint: module.tint,
+                                  fallbackAsset: { if case .asset(let n) = module.iconStyle { return n }; return nil }())
                 } else {
                 switch module.iconStyle {
                 case .asset(let name):

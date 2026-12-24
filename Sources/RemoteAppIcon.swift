@@ -46,6 +46,22 @@ final class AppIconCache: @unchecked Sendable {
         return nil
     }
 
+    var cacheBytes: Int64 {
+        guard let dir = diskDir,
+              let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])
+        else { return 0 }
+        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+    func clear() {
+        memory.removeAllObjects()
+        if let dir = diskDir { try? FileManager.default.removeItem(at: dir) }
+    }
+    func preload(bundleIDs: [String]) {
+        for id in bundleIDs where image(for: id) == nil {
+            Task { _ = await fetch(bundleID: id) }
+        }
+    }
+
     func fetch(bundleID: String) async -> UIImage? {
         if let img = image(for: bundleID) { return img }
         lock.lock()
@@ -63,7 +79,7 @@ final class AppIconCache: @unchecked Sendable {
 
     private func download(bundleID: String) async -> UIImage? {
         // 先查中国区（国内 App），查不到再查美国区（国际 App）。
-        for country in ["CN", "US"] {
+        for country in ["CN", "US", "HK", "TW", "JP"] {
             guard let artwork = await lookupArtwork(bundleID: bundleID, country: country),
                   let url = URL(string: artwork),
                   let (data, resp) = try? await URLSession.shared.data(from: url),
@@ -99,14 +115,17 @@ struct RemoteAppIcon: View {
     var size: CGFloat = 62
     var placeholderSymbol: String = "app.fill"
     var tint: Color = .secondary
+    var fallbackAsset: String? = nil
     @StateObject private var loader: AppIconLoader
 
     init(bundleID: String?, size: CGFloat = 62,
-         placeholderSymbol: String = "app.fill", tint: Color = .secondary) {
+         placeholderSymbol: String = "app.fill", tint: Color = .secondary,
+         fallbackAsset: String? = nil) {
         self.bundleID = bundleID
         self.size = size
         self.placeholderSymbol = placeholderSymbol
         self.tint = tint
+        self.fallbackAsset = fallbackAsset
         _loader = StateObject(wrappedValue: AppIconLoader(bundleID: bundleID))
     }
 
@@ -114,6 +133,8 @@ struct RemoteAppIcon: View {
         Group {
             if let img = loader.image {
                 Image(uiImage: img).resizable().scaledToFill()
+            } else if let fallbackAsset, UIImage(named: fallbackAsset) != nil {
+                Image(fallbackAsset).resizable().scaledToFill()
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.29, style: .continuous)
