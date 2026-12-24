@@ -2,6 +2,8 @@
 
 完整工程沿用 GPL-3.0-or-later。第三方文件的原始版权及许可证声明保留在对应文件、随附许可文本和资源说明中。
 
+
+
 | 来源 | 本工程中的用途 | 原有许可或权利说明 |
 | --- | --- | --- |
 | [WCDuoGlass](https://github.com/PIE-xu/WCDuoGlass) | 上游项目及 `Sources/Upstream/` 中的访问、缓存处理代码 | GPL-3.0-or-later，全文见 `LICENSE` |
@@ -20,3 +22,4 @@
 - huami1314/Facet and Mikasa-san/Samae, both GPL-3.0. The three system Solarium
   preference keys were cross-checked against both projects (see search-github.md);
   the module in Sources/SolariumModule.swift is an original implementation by Tong.
+玻璃助手 © 2026 Tong · 微信 CintaLt，GPL-3.0-or-later
