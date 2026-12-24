@@ -185,6 +185,7 @@ struct ProbeModuleView: View {
     @State private var searchText = ""
     @State private var showLog = false
     @State private var showConnection = false
+    @State private var expandedGroups: [String: Bool] = [:]
     private let tint = ProbeModuleModel.tint
 
     private var filteredApps: [ProbeApp] {
@@ -248,18 +249,38 @@ struct ProbeModuleView: View {
 
     @ViewBuilder
     private func groupSection(title: String, apps: [ProbeApp]) -> some View {
+        // 所有分组都做抽屉：点标题折叠/展开，默认展开好找，搜索时强制展开。
         if !apps.isEmpty {
-            HStack {
-                Text(title).font(.title3.weight(.bold))
-                Text("\(apps.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Spacer()
-            }.padding(.top, 6)
-            ForEach(apps) { app in
-                NavigationLink {
-                    ProbeAppDetailView(app: app, model: model)
-                } label: {
-                    appRow(app)
-                }.buttonStyle(.plain)
+            let searching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let expanded = searching || (expandedGroups[title] ?? true)
+            Button {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                    expandedGroups[title] = !expanded
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(title).font(.title3.weight(.bold)).foregroundStyle(.primary)
+                    Text("\(apps.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(.primary.opacity(0.06)))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .accessibilityLabel(GL(expanded ? "收起\(title)分组" : "展开\(title)分组"))
+            if expanded {
+                ForEach(apps) { app in
+                    NavigationLink {
+                        ProbeAppDetailView(app: app, model: model)
+                    } label: {
+                        appRow(app)
+                    }.buttonStyle(.plain)
+                }
             }
         }
     }
@@ -327,6 +348,7 @@ struct ProbeAppDetailView: View {
     let app: ProbeApp
     @ObservedObject var model: ProbeModuleModel
     @State private var showConnection = false
+    @State private var expandedGroups: [String: Bool] = [:]
     @State private var confirmRestore = false
     @State private var confirmCustom = false
     @State private var confirmExperiment = false

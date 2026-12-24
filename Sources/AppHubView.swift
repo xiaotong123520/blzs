@@ -68,8 +68,8 @@ struct AppHubView: View {
     private var orderedGroupConfigs: [RemoteConfig.GroupConfig] {
         let defaults: [RemoteConfig.GroupConfig] = [
             .init(id: "verified", title: GL("已适配"), subtitle: GL("已验证正式键"), visible: true, drawer: true, defaultExpanded: false, order: 0),
-            .init(id: "system", title: GL("系统"), subtitle: GL("全局开关"), visible: true, drawer: false, defaultExpanded: true, order: 1),
-            .init(id: "experiment", title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"), visible: true, drawer: false, defaultExpanded: true, order: 2),
+            .init(id: "system", title: GL("系统"), subtitle: GL("全局开关"), visible: true, drawer: true, defaultExpanded: true, order: 1),
+            .init(id: "experiment", title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"), visible: true, drawer: true, defaultExpanded: true, order: 2),
         ]
         var merged = defaults
         for cfg in hot.ui?.groups ?? [] {
