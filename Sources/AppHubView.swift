@@ -3,14 +3,48 @@ import SwiftUI
 struct AppHubView: View {
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     @ObservedObject var registry: AppRegistry
+    /// 启动须知是否已确认（App 传入）。未确认时首页弹窗全部排队，不与须知抢呈现层。
+    let startupNoticeAcknowledged: Bool
     @State private var showAbout = false
     @State private var showSettings = false
     @State private var expandedGroups: [String: Bool] = [:]
     @ObservedObject private var hot = HotUpdateStore.shared
     @AppStorage("snowEnabled") private var snowEnabled = true
     @State private var showChristmas = false
+    // 启动弹窗串行队列：启动须知 → 平安夜弹窗 → 新公告弹窗 → 换图标系统弹窗，逐个错开，
+    // 避免自绘弹窗与 setAlternateIconName 的系统弹窗同抢呈现层互相吞掉。
+    // 平安夜/新公告都复用首次进入须知的 GlassNoticePopup 样式，不用系统 alert。
     @State private var christmasScheduled = false
-    private static let christmasShownKey = "christmasShownOnceV292"
+    @State private var christmasResolved = false // 已点掉，或判定本次不该弹
+    @State private var christmasAttempts = 0
+    @State private var pendingIconApply = false // 换图标请求已排队，等平安夜/公告弹窗先走完
+    @State private var iconApplyScheduled = false
+    @State private var christmasShownYear: Int?
+    // 新公告：热更新 announcement 内容变了才弹一次，已读按内容 hash 记（同文案
+    // 仅 version 变不重弹）。等首次 refresh 完成再判定，避免先弹缓存旧公告、
+    // refresh 回来新公告又弹一次；换图标同样等这一级走完再放行。
+    @State private var showAnnouncement = false
+    @State private var announcementScheduled = false
+    @State private var shownAnnouncementText: String? // 弹窗显示时的文案快照
+    @State private var shownAnnouncementHash: String?
+    @State private var hotRefreshFinished = false
+    private static let announcementReadKey = "announcementLastReadHash"
+    /// 内容 hash（FNV-1a 64 位，跨启动稳定；只作已读标记，不作安全用途）。
+    private static func announcementContentHash(_ text: String) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+        return String(hash, radix: 16)
+    }
+    // 已弹标记按年存（如 christmasShownOnce_2026），每年圣诞各弹一次；
+    // 旧无年份 key 只认 2026 年（它就是 2026 年置的），今年不重复弹、明年不受它挡。
+    private static let christmasShownLegacyKey = "christmasShownOnceV292"
+    private static let christmasShownLegacyYear = 2026
+    private static func christmasShownKey(year: Int) -> String { "christmasShownOnce_\(year)" }
+    private static func christmasAlreadyShown(year: Int) -> Bool {
+        UserDefaults.standard.bool(forKey: christmasShownKey(year: year))
+            || (year == christmasShownLegacyYear
+                && UserDefaults.standard.bool(forKey: christmasShownLegacyKey))
+    }
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
@@ -37,33 +71,43 @@ struct AppHubView: View {
                             .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                     }
                     }
-                    Text(hot.ui?.footerText ?? GL("玻璃助手 \(appVersion) · 基于 WCDuoGlass"))
-                        .font(.system(size: 10)).foregroundStyle(.tertiary).padding(.bottom, 12)
+                    VStack(spacing: 4) {
+                        Text(hot.ui?.footerText ?? GL("玻璃助手 \(appVersion) · 基于 WCDuoGlass"))
+                            .font(.system(size: 10)).foregroundStyle(.tertiary)
+                        if hot.ui?.footerText == nil {
+                            Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt"))
+                                .font(.system(size: 10)).foregroundStyle(.tertiary)
+                        }
+                    }.padding(.bottom, 12)
                 }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
             }
             .background(GlassBackground(tint: GlassStyle.qqBlue))
             .overlay { if snowEnabled && FestivalWindow.isActive(hot.ui) { SnowfallView() } }
-            .alert(GL("平安夜快乐"), isPresented: $showChristmas) {
-                Button(GL("好")) {
-                    // 点掉才置已弹：弹窗没真正显示/没点掉前不消耗这一次
-                    UserDefaults.standard.set(true, forKey: Self.christmasShownKey)
-                }
-            } message: { Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt")) }
+            // 平安夜/新公告弹窗是 NavigationStack 上的 GlassNoticePopup overlay
+            // （首次进入须知同款样式），不再用系统 alert，见 body 末尾。
             .onAppear {
-                ChristmasAppIcon.apply(ui: hot.ui)
-                guard !christmasScheduled else { return }
-                christmasScheduled = true
-                let cal = Calendar.current; let now = Date()
-                let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
-                guard m == 12 && (d == 24 || d == 25),
-                      !UserDefaults.standard.bool(forKey: Self.christmasShownKey) else { return }
-                // 等首页出现稳定后再弹，避免启动瞬间 alert 被吞
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                    if !UserDefaults.standard.bool(forKey: Self.christmasShownKey) {
-                        showChristmas = true
-                    }
-                }
+                // 不再直接换图标/弹平安夜：先排队，由 advanceLaunchPopups 串行推进
+                // （须知确认 → 平安夜弹窗点掉 → 新公告点掉 → 才换图标弹系统弹窗）。
+                reopenChristmasIfDue()
+                requestIconApply()
             }
+            .onChange(of: startupNoticeAcknowledged) { _, acknowledged in
+                if acknowledged { advanceLaunchPopups() }
+            }
+            .onChange(of: showChristmas) { _, showing in
+                guard !showing, !christmasResolved else { return }
+                // 弹窗关闭：点「好」已置已弹标记 → 本次完成，放行换图标；
+                // 没置标记就关闭 = 呈现被吞，未消耗这次，重新排队重试（advance 内限次）。
+                if let year = christmasShownYear, Self.christmasAlreadyShown(year: year) {
+                    christmasResolved = true
+                }
+                advanceLaunchPopups()
+            }
+            .onChange(of: showAbout) { _, showing in if !showing { advanceLaunchPopups() } }
+            .onChange(of: showSettings) { _, showing in if !showing { advanceLaunchPopups() } }
+            // 热更新公告变了（或关于页手动检查出新公告）：走串行队列弹一次；
+            // sheet 打开时 advance 会先等，关 sheet 时由上面的 onChange 再推进。
+            .onChange(of: hot.config?.announcement) { _, _ in advanceLaunchPopups() }
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -89,11 +133,150 @@ struct AppHubView: View {
             .task {
                 AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
                 await hot.refresh()
-                ChristmasAppIcon.apply(ui: hot.ui)
+                // 首次 refresh 完成（成功或失败都算）后才判定新公告：
+                // 成功看远程新文案，失败看缓存文案，都只弹一次。
+                hotRefreshFinished = true
+                // 热更新后图标目标可能变，但仍走串行队列：平安夜/公告弹窗、须知未走完时
+                // 只排队不直接换，避免系统弹窗抢在它们前面把它吞掉。
+                requestIconApply()
+            }
+        }
+        // 平安夜/新公告弹窗：复用首次进入须知弹窗 GlassNoticePopup 的原始样式，
+        // 全屏遮罩盖住首页（含工具栏），点按钮才走下一级串行队列。
+        .overlay {
+            if showChristmas {
+                GlassNoticePopup(
+                    systemImage: "snowflake",
+                    title: GL("平安夜快乐"),
+                    message: GL("玻璃助手 · 作者 Tong · 微信 CintaLt"),
+                    buttonTitle: GL("好"),
+                    accessibilityIdentifier: "christmasPopup",
+                    confirmAccessibilityIdentifier: "christmasPopupConfirm"
+                ) {
+                    // 点掉才置已弹：弹窗没真正显示/没点掉前不消耗这一次。
+                    // 用弹窗排期那年的 key（弹窗跨年才点掉也不误记到下一年），顺手清掉旧 key。
+                    let year = christmasShownYear ?? Calendar.current.component(.year, from: Date())
+                    UserDefaults.standard.set(true, forKey: Self.christmasShownKey(year: year))
+                    UserDefaults.standard.removeObject(forKey: Self.christmasShownLegacyKey)
+                    showChristmas = false // onChange 据已弹标记放行公告/换图标
+                }
+            } else if showAnnouncement, let text = shownAnnouncementText {
+                GlassNoticePopup(
+                    systemImage: "megaphone.fill",
+                    title: GL("新公告"),
+                    message: text,
+                    buttonTitle: GL("确定"),
+                    messageScrollable: true,
+                    accessibilityIdentifier: "announcementPopup",
+                    confirmAccessibilityIdentifier: "announcementPopupConfirm"
+                ) {
+                    // 点掉才记已读（按显示快照的 hash，期间远程再变也不误记新文案）。
+                    if let hash = shownAnnouncementHash {
+                        UserDefaults.standard.set(hash, forKey: Self.announcementReadKey)
+                    }
+                    showAnnouncement = false
+                    shownAnnouncementText = nil
+                    shownAnnouncementHash = nil
+                    advanceLaunchPopups()
+                }
             }
         }
     }
 
+
+    // MARK: - 启动弹窗串行队列（启动须知 → 平安夜弹窗 → 新公告弹窗 → 换图标系统弹窗）
+    /// 今天该弹平安夜弹窗时返回年份，否则 nil（非 12/24、25，或今年已点掉）。
+    private var christmasDueYear: Int? {
+        let cal = Calendar.current; let now = Date()
+        let y = cal.component(.year, from: now)
+        let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
+        guard m == 12 && (d == 24 || d == 25), !Self.christmasAlreadyShown(year: y) else { return nil }
+        return y
+    }
+    /// 有未读新公告时返回文案与内容 hash，否则 nil（首次 refresh 未完成、
+    /// 公告为空、或该文案已点掉过）。内容变了 hash 就变，自动再弹一次。
+    private var dueAnnouncement: (text: String, hash: String)? {
+        guard hotRefreshFinished, let raw = hot.config?.announcement else { return nil }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let hash = Self.announcementContentHash(text)
+        guard UserDefaults.standard.string(forKey: Self.announcementReadKey) != hash else { return nil }
+        return (text, hash)
+    }
+    private func requestIconApply() {
+        pendingIconApply = true
+        advanceLaunchPopups()
+    }
+    /// 首页每次出现时若平安夜弹窗已到期未弹，重新打开这一级队列
+    /// （如 23 日开着 App 跨到 24 日再回首页；已点掉则 christmasDueYear 为 nil 不重开）。
+    private func reopenChristmasIfDue() {
+        guard christmasDueYear != nil, !showChristmas, !christmasScheduled else { return }
+        christmasResolved = false
+        christmasAttempts = 0
+    }
+    /// 串行推进：须知未确认 / sheet 打开时一律等待（确认、关 sheet 时由 onChange 再推进）；
+    /// 平安夜、新公告弹窗未走完前换图标只排队，点掉后延迟 0.6s 等弹窗收起才换，
+    /// 系统弹窗因此永远排在它们之后，不会把它们吞掉。
+    private func advanceLaunchPopups() {
+        guard startupNoticeAcknowledged, !showAbout, !showSettings else { return }
+        if !christmasResolved {
+            guard !showChristmas, !christmasScheduled else { return }
+            // 不该弹、或本次启动已被吞满 3 次：放行下一级（已弹标记未置，
+            // 下次启动/回首页仍会再弹，不消耗这次）。
+            guard christmasDueYear != nil, christmasAttempts < 3 else {
+                christmasResolved = true
+                advanceLaunchPopups()
+                return
+            }
+            christmasScheduled = true
+            christmasAttempts += 1
+            // 等首页出现稳定后再弹，避免启动瞬间弹窗被吞；被吞重试时多等一会儿。
+            DispatchQueue.main.asyncAfter(deadline: .now() + (christmasAttempts == 1 ? 0.6 : 1.0)) {
+                christmasScheduled = false
+                // 触发时复查全部闸门：延迟期间可能打开了 sheet 等，变了就重新排队。
+                guard startupNoticeAcknowledged, !showAbout, !showSettings,
+                      !showChristmas, !christmasResolved else { advanceLaunchPopups(); return }
+                guard let year = christmasDueYear else {
+                    christmasResolved = true
+                    advanceLaunchPopups()
+                    return
+                }
+                christmasShownYear = year
+                showChristmas = true
+            }
+            return
+        }
+        // 新公告一级：正在弹/已排期就等点掉；有未读公告先弹它，换图标继续排队。
+        // 首次 refresh 未完成时 dueAnnouncement 为 nil，但换图标也要等（见下），
+        // 免得系统弹窗抢在新公告前面；refresh 完成时 .task 会再推进队列。
+        if showAnnouncement || announcementScheduled { return }
+        if let due = dueAnnouncement {
+            announcementScheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                announcementScheduled = false
+                // 触发时复查全部闸门与公告是否仍未读/未变，变了就重新排队判定。
+                guard startupNoticeAcknowledged, !showAbout, !showSettings,
+                      christmasResolved, !showChristmas, !showAnnouncement,
+                      let current = dueAnnouncement, current.hash == due.hash
+                else { advanceLaunchPopups(); return }
+                shownAnnouncementText = current.text
+                shownAnnouncementHash = current.hash
+                showAnnouncement = true
+            }
+            return
+        }
+        guard pendingIconApply, !iconApplyScheduled, !showChristmas,
+              !showAnnouncement, hotRefreshFinished else { return }
+        iconApplyScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            iconApplyScheduled = false
+            guard startupNoticeAcknowledged, !showAbout, !showSettings,
+                  christmasResolved, !showChristmas, !showAnnouncement,
+                  dueAnnouncement == nil else { advanceLaunchPopups(); return }
+            pendingIconApply = false
+            ChristmasAppIcon.apply(ui: hot.ui)
+        }
+    }
 
     // MARK: - 热更新配置驱动（分组/顺序/显隐/抽屉/精选/文案）
     private var orderedGroupConfigs: [RemoteConfig.GroupConfig] {
@@ -138,7 +321,7 @@ struct AppHubView: View {
     @ViewBuilder private func renderGroup(_ cfg: RemoteConfig.GroupConfig) -> some View {
         if let kind = groupKind(cfg.id) {
             let modules = sortedModules(kind)
-            let count = cfg.id == "experiment" ? ProbeCatalog.apps.count + HotUpdateStore.shared.extraProbeApps.count : modules.count
+            let count = cfg.id == "experiment" ? ProbeCatalog.allApps.count : modules.count
             if cfg.drawer ?? false {
                 drawerSection(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", modules: modules,
                               count: count, expanded: Binding(
@@ -154,6 +337,54 @@ struct AppHubView: View {
                     if cfg.id == "experiment" { featuredCards }
                 }
             }
+        } else {
+            // 未知远程分组不能静默消失：用其 title（空则归「其他」）照常渲染；
+            // appSchemes 里 group 指向该 id 的原生模块/探测 App 一并列出，无成员也显示标题行。
+            let rawTitle = cfg.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let heading = rawTitle.isEmpty ? GL("其他") : rawTitle
+            let modules = assignedModules(toGroupID: cfg.id)
+            let probeApps = assignedProbeApps(toGroupID: cfg.id)
+            if cfg.drawer ?? true {
+                drawerSection(title: heading, subtitle: cfg.subtitle ?? "", modules: modules,
+                              count: modules.count + probeApps.count, expanded: Binding(
+                                get: { expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false },
+                                set: { expandedGroups[cfg.id] = $0 }),
+                              extra: { probeCards(probeApps) })
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionHeader(title: heading, subtitle: cfg.subtitle ?? "",
+                                  count: modules.count + probeApps.count)
+                    ForEach(modules) { module in
+                        NavigationLink { module.makeDestination() } label: { moduleCard(module) }.buttonStyle(.plain)
+                    }
+                    probeCards(probeApps)
+                }
+            }
+        }
+    }
+    private func assignedModules(toGroupID id: String) -> [GlassAppModule] {
+        let hidden = Set(hot.ui?.hiddenBundleIDs ?? [])
+        let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        return registry.modules.filter {
+            hot.scheme(for: $0.id)?.group?.trimmingCharacters(in: .whitespacesAndNewlines) == key
+                && !hidden.contains($0.id) && (hot.moduleOverride($0.id)?.visible ?? true)
+        }
+    }
+    private func assignedProbeApps(toGroupID id: String) -> [ProbeApp] {
+        let hidden = Set(hot.ui?.hiddenBundleIDs ?? [])
+        let key = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nativeIDs = Set(assignedModules(toGroupID: id).map(\.id))
+        return ProbeCatalog.allApps.filter { app in
+            guard let bid = app.bundleID, !hidden.contains(bid), !nativeIDs.contains(bid) else { return false }
+            return hot.scheme(for: bid)?.group?.trimmingCharacters(in: .whitespacesAndNewlines) == key
+                && (hot.moduleOverride(bid)?.visible ?? true)
+        }
+    }
+    @ViewBuilder private func probeCards(_ apps: [ProbeApp]) -> some View {
+        ForEach(apps) { app in
+            NavigationLink {
+                ProbeAppDetailView(app: app, model: ProbeModuleModel()).tint(ProbeModuleModel.tint)
+            } label: { featuredCard(app) }.buttonStyle(.plain)
         }
     }
     @ViewBuilder private var featuredCards: some View {
@@ -282,7 +513,7 @@ struct AppHubView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(hot.moduleOverride(module.id)?.title ?? GLText(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
-                    Text(hot.moduleOverride(module.id)?.subtitle ?? GLText(module.subtitle)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(hot.moduleOverride(module.id)?.subtitle ?? (module.id == "probe.experiment-keys" ? GL("\(ProbeCatalog.allApps.count) 个 App 二级分组，强行写入适配所有软件") : GLText(module.subtitle))).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)

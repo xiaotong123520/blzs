@@ -107,7 +107,8 @@ struct LanguageSettingsView: View {
 }
 
 
-/// 清理缓存：图标缓存 + 热更新配置缓存 + 网络缓存 + 临时文件。不动备份与设置。
+/// 清理缓存：图标缓存（内存+磁盘+已显示）+ 热更新配置缓存（内存+磁盘）
+/// + 网络缓存 + 临时文件。不动 Documents/Backups 备份与设置。
 struct ClearCacheSection: View {
     @State private var sizeText = ""
     @State private var confirm = false
@@ -132,12 +133,12 @@ struct ClearCacheSection: View {
         sizeText = ByteCountFormatter.string(fromByteCount: AppIconCache.shared.cacheBytes, countStyle: .file)
     }
     private func clear() {
+        // 内存配置先清（config=nil 立即回退默认），再清图标内存/磁盘/已显示；
+        // 两者在途请求均以代次作废，不会回填。备份（Documents/Backups）不碰。
+        HotUpdateStore.shared.clearCachedConfig()
         AppIconCache.shared.clear()
         URLCache.shared.removeAllCachedResponses()
         let fm = FileManager.default
-        if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
-            try? fm.removeItem(at: caches.appendingPathComponent("remote-config.json"))
-        }
         if let files = try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil) {
             files.forEach { try? fm.removeItem(at: $0) }
         }

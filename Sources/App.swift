@@ -9,7 +9,9 @@ struct GlassAssistantApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                AppHubView(registry: registry)
+                // 把启动须知确认状态传给首页：须知未确认前，首页的平安夜弹窗与
+                // 换图标系统弹窗一律排队等待，避免三者同抢呈现层把弹窗吞掉。
+                AppHubView(registry: registry, startupNoticeAcknowledged: startupNoticeAcknowledged)
                     .allowsHitTesting(startupNoticeAcknowledged)
                     .accessibilityHidden(!startupNoticeAcknowledged)
 

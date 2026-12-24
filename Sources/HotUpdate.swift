@@ -83,6 +83,8 @@ final class HotUpdateStore: ObservableObject {
     static let shared = HotUpdateStore()
     @Published var config: RemoteConfig?
     @Published var status: String = "未检查"
+    /// 清缓存代次：清理后在途 refresh 的结果作废，不得回填内存/磁盘配置。
+    private var generation = 0
     private let url = URL(string: "https://raw.githubusercontent.com/xiaotong123520/blzs/main/config.json")!
     private var cacheURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
@@ -93,15 +95,40 @@ final class HotUpdateStore: ObservableObject {
            let cfg = try? JSONDecoder().decode(RemoteConfig.self, from: data) { config = cfg }
     }
     @MainActor func refresh() async {
+        let gen = generation
         status = "检查中…"
         do {
             var req = URLRequest(url: url); req.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, _) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await URLSession.shared.data(for: req)
+            // 非 200（如 404/5xx 错误页）不解析、不写缓存，保留旧 config 与旧缓存
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                let code = (response as? HTTPURLResponse)?.statusCode
+                throw NSError(domain: "HotUpdate", code: code ?? -1, userInfo: [
+                    NSLocalizedDescriptionKey: code.map { "HTTP \($0)" } ?? "非 HTTP 响应"
+                ])
+            }
             let cfg = try JSONDecoder().decode(RemoteConfig.self, from: data)
+            guard gen == generation else { return } // 已清缓存：丢弃在途结果，不回填
+            // 版本单调校验：防回滚/坏配置覆盖已缓存的较新配置（同版允许刷新）。
+            if let current = config, cfg.version < current.version {
+                status = "已忽略旧版远程配置 v\(cfg.version)（当前 v\(current.version)）"
+                return
+            }
             config = cfg
             try? data.write(to: cacheURL)
             status = "已更新到远程配置 v\(cfg.version)"
-        } catch { status = "热更新失败：\(error.localizedDescription)" }
+        } catch {
+            guard gen == generation else { return }
+            status = "热更新失败：\(error.localizedDescription)"
+        }
+    }
+    /// 清理缓存：内存配置 + 状态 + 磁盘 remote-config.json 一并清，
+    /// 界面立即回退内置默认，不等重启；下次 refresh/启动再拉取。不动备份与设置。
+    @MainActor func clearCachedConfig() {
+        generation += 1
+        config = nil
+        status = "未检查"
+        try? FileManager.default.removeItem(at: cacheURL)
     }
     func scheme(for bundleID: String?) -> RemoteConfig.AppScheme? {
         guard let bundleID else { return nil }

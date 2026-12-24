@@ -78,9 +78,9 @@
 ### 自写新增（照上游机制，非现成键）
 1. **系统 Solarium 模块**（Sources/SolariumModule.swift，注册 system.solarium）：三键 com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck / IgnoreSolariumOptOut / IgnoreSolariumHardwareCheck=true 写 /var/mobile/Library/Preferences/.GlobalPreferences.plist，出处 huami1314/Facet + Mikasa-san/Samae（GPL-3.0）逐键一致；自写实现，备份原值、关闭还原、回读校验。全局影响、只对系统标准组件有效、重启生效，未真机验证。
 2. **深度探测**（ProbeStore）：字符串化 JSON 下钻并可翻转内层布尔（淘宝 content/B站 prod_data 形态）；新增扫 Library/Application Support；MMKV/SQLite 原始字节只读关键词扫描（命中只展示偏移与上下文，永不写字节，防 CRC/索引损坏）。
-3. **探测目录 39 → 130 App**：新增 91 个（国际 35 + 国内生活 36 + 健康教育阅读直播社交 20），Bundle ID 2026-12-24 经 iTunes Search API（CN/US）逐个核实；全部无公开实证键，命中才写。银行/政务/运营商故意不收录。
+3. **探测目录 39 → 130 个仅探测 App（实验列表共 146 个，含 16 个已适配）**：新增 91 个（国际 35 + 国内生活 36 + 健康教育阅读直播社交 20），Bundle ID 2026-12-24 经 iTunes Search API（CN/US）逐个核实；全部无公开实证键，命中才写。银行/政务/运营商故意不收录。
 4. 修复 ProbeCatalog 重复 case .publicList 编译错误（应为 .commonKnowledgeUnverified）。
 5. 版本 2.3.0 (38)：project.yml、关于页兜底、README/README.zh-CN/build.sh 同步；关于页作者 Tong（2.2.0 已改）+ Facet/Samae 出处链接；THIRD_PARTY_NOTICES 增补。
 
 ### 未验证
-本地无 Xcode，未编译；Solarium 全局写入、深度探测、130 目录均待真机逐项验证；新 GL 文案未入多语言 strings，非中文回退中文。
+本地无 Xcode，未编译；Solarium 全局写入、深度探测、146 个 App 目录（130 仅探测 + 16 已适配）均待真机逐项验证；新 GL 文案未入多语言 strings，非中文回退中文。

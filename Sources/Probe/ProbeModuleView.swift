@@ -196,6 +196,22 @@ struct ProbeModuleView: View {
         }
     }
 
+    // 已知分类按固定顺序；远程 category 覆盖出的未知分类不能静默消失，
+    // 用其原名补进列表（排在「其他」之前，首次出现顺序）。
+    private var orderedCategories: [String] {
+        var result = ProbeCatalog.categoryOrder
+        for app in filteredApps
+        where !ProbeCatalog.verifiedApps.contains(where: { $0.bundleID == app.bundleID }) {
+            let category = ProbeCatalog.category(of: app)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = category.isEmpty ? "其他" : category
+            if !result.contains(name) {
+                result.insert(name, at: max(result.count - 1, 0))
+            }
+        }
+        return result
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -206,9 +222,9 @@ struct ProbeModuleView: View {
                 GlassCard {
                     Label(ProbeCatalog.disclaimer, systemImage: "exclamationmark.magnifyingglass")
                         .font(.subheadline.weight(.semibold))
-                    Text(GL("以下 \(ProbeCatalog.apps.count) 个 App 没有公开已验证的液态玻璃实验键。本模式只读扫描其 Library/Preferences 与 Documents 浅层 plist/JSON 中键名含 liquid/glass/solarium/foldable/duo/redesign/adaptive_layout/tabbar 等关键词的条目；命中布尔或 \"true\"/\"false\" 字符串才可翻转，写前完整备份、写后回读校验、失败自动回滚。未命中可进入详情用实验模式自动生成候选键写入偏好（纯猜测、未保证生效，备份可还原）。"))
+                    Text(GL("以下共 \(ProbeCatalog.allApps.count) 个 App：其中 \(ProbeCatalog.verifiedApps.count) 个已适配（有公开已验证键），其余 \(ProbeCatalog.allApps.count - ProbeCatalog.verifiedApps.count) 个没有公开已验证的液态玻璃实验键。本模式只读扫描其 Library/Preferences 与 Documents 浅层 plist/JSON 中键名含 liquid/glass/solarium/foldable/duo/redesign/adaptive_layout/tabbar 等关键词的条目；命中布尔或 \"true\"/\"false\" 字符串才可翻转，写前完整备份、写后回读校验、失败自动回滚。未命中可进入详情用实验模式自动生成候选键写入偏好（纯猜测、未保证生效，备份可还原）。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
-                    Text(GL("其中 \(ProbeCatalog.probeableCount) 个已有 Bundle ID 可扫描（常识待核的会明示并在定位时校验容器标识），\(ProbeCatalog.unverifiedCount) 个 Bundle ID 待核实，核实前不可扫描。"))
+                    Text(GL("内置仅探测的 \(ProbeCatalog.apps.count) 个中，\(ProbeCatalog.probeableCount) 个已有 Bundle ID 可扫描（常识待核的会明示并在定位时校验容器标识），\(ProbeCatalog.unverifiedCount) 个 Bundle ID 待核实，核实前不可扫描。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                 }
                 searchField
@@ -216,11 +232,13 @@ struct ProbeModuleView: View {
                 groupSection(title: GL("已适配"),
                              apps: filteredApps.filter { app in ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })
                 // 二级分组：实验适配内按分类再分
-                ForEach(ProbeCatalog.categoryOrder, id: \.self) { category in
+                ForEach(orderedCategories, id: \.self) { category in
                     groupSection(title: GL("实验适配 · \(category)"),
                                  apps: filteredApps.filter { app in
-                                     !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID }
-                                         && ProbeCatalog.category(of: app) == category
+                                     let raw = ProbeCatalog.category(of: app)
+                                         .trimmingCharacters(in: .whitespacesAndNewlines)
+                                     return !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID }
+                                         && (raw.isEmpty ? "其他" : raw) == category
                                  })
                 }
                 if filteredApps.isEmpty {
@@ -382,6 +400,9 @@ struct ProbeAppDetailView: View {
                         Label(GL("连接与签名设置"), systemImage: "slider.horizontal.3").font(.footnote)
                     }.disabled(model.busy)
                 }
+                Text(GL("基于 WCDuoGlass · GPL-3.0-or-later · 作者 Tong · 微信 CintaLt"))
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                    .padding(.top, 4)
             }.padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 30)
         }
         .background(GlassBackground(tint: tint))

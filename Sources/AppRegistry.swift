@@ -111,7 +111,7 @@ final class AppRegistry: ObservableObject {
                            iconStyle: .symbol, group: .system,
                            makeDestination: { AnyView(SolariumModuleView(model: solarium).tint(Color(red: 0.35, green: 0.55, blue: 0.95))) }),
             GlassAppModule(id: "probe.experiment-keys", title: "全部 App 实验",
-                           subtitle: "146 个 App 二级分组，强行写入适配所有软件",
+                           subtitle: "二级分组，强行写入适配所有软件",
                            symbol: "magnifyingglass", tint: ProbeModuleModel.tint,
                            capabilities: ["二级分组", "强行写入", "热更新方案"],
                            iconStyle: .symbol, group: .experiment,

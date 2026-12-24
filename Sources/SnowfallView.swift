@@ -125,15 +125,24 @@ struct ChristmasHatView: View {
 // 落雪雪点飘到卡片顶后停留一会儿再淡出，循环往复；减弱动态/低电量时只留静态积雪。
 struct SnowCapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    // 落点雪点：横向位置、停留高度、周期、相位、大小（种子固定，每张卡一致不乱跳）
+    // 每卡雪点种子（调用处按卡片标识传入）：同卡稳定不乱跳，不同卡位置/周期/相位错开，不再全同步。
+    private let seed: UInt64
+    // 由种子导出的整卡相位偏移（0..<1 个周期），叠加到每个落点雪点的相位上。
+    private let phaseOffset: Double
+    // 落点雪点：横向位置、停留高度、周期、相位、大小（种子固定）
     private struct Landing { let x: Double; let landY: Double; let cycle: Double; let phase: Double; let r: Double }
-    private let landings: [Landing] = (0..<16).map { i in
-        var rng = SeededRNG(seed: UInt64(i &* 40503 &+ 12345))
-        return Landing(x: 0.05 + rng.next() * 0.90,
-                       landY: 0.34 + rng.next() * 0.22,
-                       cycle: 4.5 + rng.next() * 3.0,
-                       phase: rng.next(),
-                       r: 1.6 + rng.next() * 1.9)
+    private let landings: [Landing]
+    init(seed: UInt64 = 0) {
+        self.seed = seed
+        phaseOffset = Double((seed >> 16) % 10000) / 10000.0
+        landings = (0..<16).map { i in
+            var rng = SeededRNG(seed: UInt64(i &* 40503 &+ 12345) &+ seed &* 0x9E3779B97F4A7C15)
+            return Landing(x: 0.05 + rng.next() * 0.90,
+                           landY: 0.34 + rng.next() * 0.22,
+                           cycle: 6.0 + rng.next() * 3.5,
+                           phase: rng.next(),
+                           r: 1.6 + rng.next() * 1.9)
+        }
     }
     var body: some View {
         Group {
@@ -191,9 +200,9 @@ struct SnowCapView: View {
                  with: .color(Color(red: 0.82, green: 0.88, blue: 0.95)))
         // 主雪堆：纯白不透明
         ctx.fill(capPath(w: w, h: h, lift: 0), with: .color(.white))
-        // 雪堆上的雪点：浅蓝小点 + 白色高光点，种子固定
+        // 雪堆上的雪点：浅蓝小点 + 白色高光点，种子随卡片标识错开（同卡固定，不同卡不重样）
         for i in 0..<42 {
-            var rng = SeededRNG(seed: UInt64(i &* 2246822519 &+ 77))
+            var rng = SeededRNG(seed: UInt64(i &* 2246822519 &+ 77) &+ seed &* 0xC2B2AE3D27D4EB4F)
             let x = CGFloat(0.04 + rng.next() * 0.92) * w
             let y = CGFloat(0.48 + rng.next() * 0.42) * h
             let r = CGFloat(0.9 + rng.next() * 1.5)
@@ -202,28 +211,46 @@ struct SnowCapView: View {
                 ? Color(red: 0.78, green: 0.86, blue: 0.96)
                 : Color(red: 0.93, green: 0.96, blue: 1.0)))
         }
-        // 落雪停留淡出：飘落（0–25%）→ 落在卡片顶停留（25–75%）→ 淡出（75–100%）
+        // 落雪停留淡出：飘落（0–20%）→ 落在卡片顶停留（20–82%）→ 淡出（82–100%）
+        // 白雪堆上纯白落点看不见（白上白）：落定后加浅蓝投影 + 描边勾出轮廓，
+        // 淡出时填充/投影/描边同步变淡并微缩，停留与消失在白底上都看得清。
         guard let time else { return }
         for flake in landings {
-            let p = ((time / flake.cycle) + flake.phase).truncatingRemainder(dividingBy: 1)
+            let p = ((time / flake.cycle) + flake.phase + phaseOffset).truncatingRemainder(dividingBy: 1)
             let landY = CGFloat(flake.landY) * h
             let y: CGFloat
             let opacity: Double
-            if p < 0.25 {
-                let q = p / 0.25
+            var scale = 1.0
+            if p < 0.20 {
+                let q = p / 0.20
                 y = -4 + (landY + 4) * CGFloat(q * q * (3 - 2 * q)) // 缓入缓出落下
                 opacity = 0.95
-            } else if p < 0.75 {
+            } else if p < 0.82 {
                 y = landY
                 opacity = 1
+                scale = 1.25 // 落定后摊开一点，像积住的雪点
             } else {
+                let q = (p - 0.82) / 0.18
                 y = landY
-                opacity = 1 - (p - 0.75) / 0.25
+                opacity = 1 - q
+                scale = 1.25 - 0.45 * q // 淡出时微缩，消失过程更明显
             }
-            let x = CGFloat(flake.x) * w + (p < 0.25 ? CGFloat(sin(time * 1.6 + flake.phase * 6.28) * 3) : 0)
-            let r = CGFloat(flake.r * (p >= 0.25 ? 1.25 : 1)) // 落定后摊开一点，像积住的雪点
-            ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.75, width: r * 2, height: r * 1.5)),
-                     with: .color(.white.opacity(opacity)))
+            let x = CGFloat(flake.x) * w + (p < 0.20 ? CGFloat(sin(time * 1.6 + (flake.phase + phaseOffset) * 6.28) * 3) : 0)
+            let r = CGFloat(flake.r * scale)
+            let landed = p >= 0.20
+            // 浅蓝投影：略放大并向下偏移，落定后更实，把白落点从白雪堆上托出来
+            let shadowR = r * 1.15
+            ctx.fill(Path(ellipseIn: CGRect(x: x - shadowR, y: y - shadowR * 0.75 + 1.4,
+                                            width: shadowR * 2, height: shadowR * 1.5)),
+                     with: .color(Color(red: 0.58, green: 0.72, blue: 0.92)
+                        .opacity((landed ? 0.50 : 0.28) * opacity)))
+            let flakePath = Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.75, width: r * 2, height: r * 1.5))
+            ctx.fill(flakePath,
+                     with: .color(Color(red: 0.96, green: 0.985, blue: 1.0).opacity(opacity)))
+            ctx.stroke(flakePath,
+                       with: .color(Color(red: 0.62, green: 0.76, blue: 0.94)
+                        .opacity((landed ? 0.90 : 0.55) * opacity)),
+                       lineWidth: 0.8)
         }
     }
 }

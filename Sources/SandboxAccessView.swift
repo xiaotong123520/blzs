@@ -183,7 +183,7 @@ final class SandboxAccessModel: ObservableObject {
         if snapshot.ok {
             testMessage = GL("hotd0g 可用，已列出 \(snapshot.count) 个 App 容器。")
         } else if snapshot.status.contains("4097") || !hotdogIdentityProblem.isEmpty {
-            testMessage = GL("hotd0g 不可用：多开/签名不认，系统切断了连接（4097）。主包没坏；系统开关请用原包打开，其它功能走 worse_query 照常。也可以点下方选择“我的 iPhone”文件夹试书签路径，但签名对不上时书签也救不了。")
+            testMessage = GL("hotd0g 不可用：多开/签名不认，系统切断了连接（4097）。不是功能坏了；系统开关请用 Bundle ID 与签名标识一致的那一份打开，其它功能走 worse_query 照常。也可以点下方选择“我的 iPhone”文件夹试书签路径，但签名对不上时书签也救不了。")
         } else {
             testMessage = GL("hotd0g 测试失败：\(snapshot.status.isEmpty ? hotdogStatus : snapshot.status)")
         }

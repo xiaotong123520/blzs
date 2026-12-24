@@ -820,8 +820,12 @@ struct ProbeStore {
     /// 已存在 plist/JSON（不新建猜测文件）；键名先按顶层完整键名匹配（含带点的键名），
     /// 否则按点分路径在字典里逐层找，父字典存在时可新建叶子键。
     /// 已有值类型与所填类型不匹配时拒绝（布尔可写布尔/字符串布尔，字符串写字符串，数字写数字）。
+    /// 数字须为有限数：Double("inf")/Double("nan")/溢出（如 1e999）解析成功但拒绝写入。
     func writeCustom(app: ProbeApp, container: String?, relativePath: String,
                      keyName: String, value: ProbeCustomValue) throws -> String {
+        if case .number(let number) = value, !number.isFinite {
+            throw issue(GL("数字值必须是有限数，不能写入 inf 或 nan。"))
+        }
         let parts = try validateRelativePath(relativePath)
         let ext = (relativePath as NSString).pathExtension.lowercased()
         let underPreferences = parts.count >= 3 && parts[0] == "Library" && parts[1] == "Preferences"

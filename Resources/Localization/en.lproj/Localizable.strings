@@ -405,6 +405,9 @@
 "使用手动指定的数据目录" = "Use manually specified data directory";
 "使用手动指定的淘宝数据目录" = "Use the manually specified Taobao data directory";
 "使用提示" = "Notice";
+"平安夜快乐" = "Merry Christmas Eve";
+"新公告" = "Announcement";
+"好" = "OK";
 "使用离线测试目录" = "Use offline test directory";
 "使用经典底栏" = "Use classic tab bar";
 "使用说明" = "Instructions";
@@ -950,6 +953,7 @@
 "短片" = "Reels";
 "确定" = "OK";
 "确定（%1$@ 秒）" = "OK (%1$@ s)";
+"%1$@（%2$@ 秒）" = "%1$@ (%2$@ s)";
 "空" = "empty";
 "等待检查" = "awaiting inspection";
 "等待检测" = "Waiting to check";

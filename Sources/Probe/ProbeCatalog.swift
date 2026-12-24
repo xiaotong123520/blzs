@@ -60,8 +60,9 @@ enum ProbeCatalog {
         GL("探测模式：无公开已验证键；可扫描命中，也可用实验模式自写候选键（未保证生效）")
     }
 
-    /// 130 个「仅探测模式」App：前 39 个与 research-apps.md 一致，后 91 个为 2.3.0 新增（Bundle ID 经 iTunes Search API 核实，2026-12-24）。
-    /// 已验证正式模块也纳入强行写入适配（实验候选键同样可写，备份还原）。
+    /// 已适配 App（有公开已验证键的正式模块），也纳入强行写入适配（实验候选键同样可写，备份还原）。
+    /// 计数口径：界面总数一律用 allApps.count 动态计算（当前 = 已适配 16 + 仅探测 130 = 146，
+    /// 热更新 extraProbeApps 还会再加），不要在文案里写死 130/146。
     static let verifiedApps: [ProbeApp] = [
         ("QQ","com.tencent.mqq"),("哔哩哔哩","tv.danmaku.bilianime"),("bilibili 国际版","com.bilibili.inter"),
         ("TikTok","com.zhiliaoapp.musically"),("Instagram","com.burbn.instagram"),("Facebook","com.facebook.Facebook"),
@@ -72,6 +73,7 @@ enum ProbeCatalog {
     ].map { ProbeApp(name: $0.0, bundleID: $0.1, bundleIDSource: .publicList, priority: .high,
                      scanHint: "已验证正式键见首页模块；此处强行写入实验候选键") }
     static var allApps: [ProbeApp] { verifiedApps + apps + HotUpdateStore.shared.extraProbeApps }
+    /// 130 个「仅探测模式」App：前 39 个与 research-apps.md 一致，后 91 个为 2.3.0 新增（Bundle ID 经 iTunes Search API 核实，2026-12-24）。
     static let apps: [ProbeApp] = [
         ProbeApp(name: "抖音", bundleID: "com.ss.iphone.ugc.Aweme", bundleIDSource: .publicList,
                  priority: .high,
@@ -339,8 +341,14 @@ enum ProbeCatalog {
     ]
 
     /// 二级分组分类（实验适配内再分）：热更新 config 可覆盖 category。
+    /// 抽屉只按 categoryOrder 渲染，故远程分类必须先归一化：已知分类（去首尾空白后）
+    /// 原样采用，未知分类归入「其他」显示，避免远程新增/写错分类时 App 静默消失；
+    /// 空白视为未指定，继续走下方本地分类表。
     static func category(of app: ProbeApp) -> String {
-        if let c = HotUpdateStore.shared.scheme(for: app.bundleID)?.category, !c.isEmpty { return c }
+        if let raw = HotUpdateStore.shared.scheme(for: app.bundleID)?.category {
+            let c = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !c.isEmpty { return categoryOrder.contains(c) ? c : "其他" }
+        }
         let n = app.name
         let table: [(String, [String])] = [
             ("音乐音频", ["网易云","QQ音乐","酷狗","Spotify","喜马拉雅","得到"]),

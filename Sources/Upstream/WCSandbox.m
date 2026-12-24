@@ -312,7 +312,7 @@ int64_t WCGrantAccess(NSString *path, NSString **method) {
         plan.hotdogEnabled = NO;
         plan.hotdogFirst = NO;
         plan.hotdogFallback = NO;
-        [attempts addObject:@"hotd0g 已标记不可用（签名不认，本次运行不再重试；重签请保持原 Bundle ID 与原 App Groups）"];
+        [attempts addObject:@"hotd0g 已标记不可用（签名不认，本次运行不再重试；重签请保持当前 Bundle ID 与原 App Groups）"];
     }
 
     if (plan.hotdogFirst) {
@@ -387,6 +387,8 @@ NSDictionary<NSString *, id> *WCSandboxEnvironment(void) {
     BOOL hotdogAllowed = plan.hotdogEnabled;
     BOOL carrierReady = wq_hotdog_has_carrier();
     NSString *hotdogStatus = wq_hotdog_status() ?: @"not probed yet";
+    NSString *bundleID = NSBundle.mainBundle.bundleIdentifier ?: @"";
+    NSString *signingBundleID = wq_hotdog_signing_bundle_id() ?: @"";
     return @{
         @"groups": groups ?: @[],
         @"appGroup": group ?: @"",
@@ -403,10 +405,12 @@ NSDictionary<NSString *, id> *WCSandboxEnvironment(void) {
         @"hotdogCarrier": @(carrierReady),
         @"hotdogStatus": hotdogStatus,
         @"hotdogIdentityProblem": wq_hotdog_identity_problem() ?: @"",
-        @"bundleID": NSBundle.mainBundle.bundleIdentifier ?: @"",
-        @"signingBundleID": wq_hotdog_signing_bundle_id() ?: @"",
+        @"bundleID": bundleID,
+        @"signingBundleID": signingBundleID,
         @"applicationIdentifier": wq_hotdog_application_identifier() ?: @"",
-        @"isClone": @(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"app.lion7543.sunset456"]),
+        // 唯一定义见 WCSandbox.h WCIsCloneBundleID：Bundle ID 与签名 ID
+        // 不一致才算，不再拿原包 ID 硬编码比。
+        @"isClone": @(WCIsCloneBundleID(bundleID, signingBundleID)),
     };
 }
 

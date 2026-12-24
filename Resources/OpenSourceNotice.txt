@@ -1,4 +1,5 @@
 玻璃助手 / Glass Assistant 2.0.0
+玻璃助手 © Tong · 微信 CintaLt · GPL-3.0-or-later
 基于 WCDuoGlass：https://github.com/PIE-xu/WCDuoGlass
 许可证：GPL-3.0-or-later，完整文本见包内 LICENSE。
 上游 worse_query.h/.m 原样保留；发现层按应用标识选择目标。

@@ -13,7 +13,8 @@ struct MessengerModuleView: View {
                 GlassFeatureHero(icon: "", title: GL("Messenger 液态玻璃"),
                                  subtitle: GL("管理浮动底栏交互覆盖"), tint: tint,
                                  tags: [GL("本地灰度覆盖"), GL("共享配置")],
-                                 items: [(GL("聊天"), "bubble.left.and.bubble.right"), (GL("好友"), "person.2"), (GL("菜单"), "line.3.horizontal")])
+                                 items: [(GL("聊天"), "bubble.left.and.bubble.right"), (GL("好友"), "person.2"), (GL("菜单"), "line.3.horizontal")],
+                                 bundleID: MessengerGlassStore.bundle)
                 if !model.error.isEmpty { GlassNotice(message: model.error, isError: true) }
                 else if !model.message.isEmpty { GlassNotice(message: model.message, isError: false) }
                 if model.busy {

@@ -257,6 +257,9 @@ struct QQModuleView: View {
 struct GlassCard<Content: View>: View {
     @AppStorage("snowEnabled") private var snowEnabled = true
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
+    // 每卡唯一的雪点种子：以卡片实例标识生成，@State 保证同卡重绘/滚动时不变，
+    // 不同卡的积雪雪点位置与落雪相位彼此错开，不再所有卡片同步。
+    @State private var snowSeed: UInt64 = UInt64(bitPattern: Int64(UUID().hashValue))
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
@@ -265,7 +268,7 @@ struct GlassCard<Content: View>: View {
             .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.25), lineWidth: 1))
             .overlay(alignment: .top) {
                 if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) {
-                    SnowCapView().offset(y: -14)
+                    SnowCapView(seed: snowSeed).offset(y: -14)
                 }
             }
             .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)

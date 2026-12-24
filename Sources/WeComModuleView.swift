@@ -3,7 +3,7 @@
 //  玻璃助手 —— 企业微信模块界面（开关 + 备份/还原 + 状态说明）
 //
 //  数据层移植自 VincentGan260/GlassForSlabs（GPL-3.0-or-later），
-//  界面按基底 GlassAssistant（GPL-3.0）淘宝模块模式编写；图标为 SF Symbol 占位。
+//  界面按基底 GlassAssistant（GPL-3.0）淘宝模块模式编写；图标按 Bundle ID 在线拉取（RemoteAppIcon，符号仅作占位回退）。
 //  本文件按 GPL-3.0-or-later 发布。
 //
 
@@ -95,7 +95,8 @@ struct WeComModuleView: View {
     }
     private var hero: some View {
         VStack(spacing: 14) {
-            GlassModuleIcon(symbol: "briefcase.fill", tint: accent)
+            RemoteAppIcon(bundleID: "com.tencent.ww", size: 82, placeholderSymbol: "briefcase.fill", tint: accent)
+                .shadow(color: accent.opacity(0.12), radius: 18, y: 8)
             VStack(spacing: 6) {
                 Text(GL("企业微信液态玻璃")).font(.system(size: 29, weight: .bold, design: .rounded))
                 Text(GL("关闭旧外观回退，保留系统玻璃")).font(.subheadline).foregroundStyle(.secondary)

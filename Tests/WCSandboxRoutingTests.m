@@ -41,6 +41,23 @@ int main(void)
         CHECK_PLAN(WCSandboxRouteWorseQueryOnly, YES, NO, NO, YES, NO);
         // 仅 worse_query 但 worse_query 不可用时，不能把唯一的 hotd0g 也关掉。
         CHECK_PLAN(WCSandboxRouteWorseQueryOnly, NO, YES, YES, NO, NO);
+        // isClone 唯一定义：Bundle ID 与签名 ID 都非空且不一致。
+        Check(!WCIsCloneBundleID(@"app.lion7543.sunset456", @"app.lion7543.sunset456"));
+        // 原包但签名对不上：旧硬编码定义判 NO，现判 YES。
+        Check(WCIsCloneBundleID(@"app.lion7543.sunset456", @"com.signer.other"));
+        // 多开但签名已对齐：旧硬编码定义判 YES，现判 NO。
+        Check(!WCIsCloneBundleID(@"app.lion7543.sunset456.clone", @"app.lion7543.sunset456.clone"));
+        Check(WCIsCloneBundleID(@"app.lion7543.sunset456.clone", @"app.lion7543.sunset456"));
+        // 完全改名（非原 ID 前缀）同样只看两者是否一致。
+        Check(!WCIsCloneBundleID(@"com.example.renamed", @"com.example.renamed"));
+        Check(WCIsCloneBundleID(@"com.example.renamed", @"app.lion7543.sunset456"));
+        // 通配签名后缀与 Bundle ID 不一致。
+        Check(WCIsCloneBundleID(@"app.lion7543.sunset456", @"*"));
+        // 读不到签名 ID / Bundle ID 时不冒充多开。
+        Check(!WCIsCloneBundleID(@"app.lion7543.sunset456.clone", nil));
+        Check(!WCIsCloneBundleID(@"app.lion7543.sunset456.clone", @""));
+        Check(!WCIsCloneBundleID(nil, @"app.lion7543.sunset456"));
+        Check(!WCIsCloneBundleID(@"", @"app.lion7543.sunset456"));
         Check(WCEffectiveSandboxRouteForAvailability(WCSandboxRouteWorseQueryOnly, NO) == WCSandboxRouteAutomatic);
         Check(WCEffectiveSandboxRouteForAvailability(WCSandboxRouteWorseQueryOnly, YES) == WCSandboxRouteWorseQueryOnly);
         Check(WCEffectiveSandboxRouteForAvailability(WCSandboxRoutePreferHotdog, NO) == WCSandboxRoutePreferHotdog);

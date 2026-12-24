@@ -1017,14 +1017,15 @@ static NSString *wq_hd_identity_check(void)
     if (!seen.length)
         return GLText(@"Siri 快捷指令服务只响应能识别身份的 App；玻璃助手的签名同时缺少 application-identifier 和签名标识。请换一种签名工具重新签名安装。");
     if (installed.length && ![seen isEqualToString:installed]) {
-        // 多开克隆包会改 Bundle ID（如原 ID 后加后缀/表情），签名里的
-        // application-identifier 仍是签名工具的 ID，siriactionsd 因此切断
-        // hotd0g。这是多开副本的系统层限制，不是主包坏了。
-        BOOL clone = [installed hasPrefix:@"app.lion7543.sunset456"] &&
-                     ![installed isEqualToString:@"app.lion7543.sunset456"];
-        if (clone)
-            return [NSString stringWithFormat:GLText(@"这是多开副本（安装 ID %@），签名标识为“%@”，两者对不上，Siri 快捷指令服务切断了 hotd0g——这是多开改 ID 的系统层限制，主包没坏。hotd0g 已标记不可用、本次运行不再重试；worse_query 照常，其它功能不受影响。系统 Solarium 这类只能靠 hotd0g 的开关，要用 Bundle ID 与签名标识一致的那一份打开（把副本 Bundle ID 改成签名标识、或换匹配的描述文件重签；原包若签名标识也不是 app.lion7543.sunset456，同样开不了）。"), installed, seen];
-        return [NSString stringWithFormat:GLText(@"Siri 快捷指令服务只响应已安装的 App。签名把玻璃助手标识为“%@”，但实际安装为“%@”。请重新签名并保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID；让应用标识与 Bundle ID 一致（iOS 会将其视为新 App，请先导出备份）。hotd0g 已标记不可用，本次运行不再重试；worse_query 可用时其它功能不受影响。"), seen, installed];
+        // isClone 唯一定义（WCIsCloneBundleID）：安装 Bundle ID 与签名 ID
+        // （application-identifier 后缀）不一致——多开改 ID、或签名工具改
+        // 了 ID 都算，不看是不是原 ID 加后缀。siriactionsd 因此切断
+        // hotd0g。这是系统层限制，不是功能坏了。appID 缺失时 seen 只是
+        // 签名标识回退值，不算 isClone，走下面的通用重签说明。
+        NSString *signingBundleID = WCWQSiriClientBundleID(appID, nil);
+        if (WCIsCloneBundleID(installed, signingBundleID))
+            return [NSString stringWithFormat:GLText(@"Bundle ID 与签名标识不一致（安装 ID %@，签名标识为“%@”；多开改 ID、或签名工具改了 ID 都会这样），Siri 快捷指令服务切断了 hotd0g——这是系统层限制，不是功能坏了。hotd0g 已标记不可用、本次运行不再重试；worse_query 照常，其它功能不受影响。系统 Solarium 这类只能靠 hotd0g 的开关，要用 Bundle ID 与签名标识一致的那一份打开（把 Bundle ID 改成签名标识、或换与当前 Bundle ID 匹配的描述文件重签并保持原 App Groups；改 ID 会变成新 App，请先导出备份）。"), installed, signingBundleID];
+        return [NSString stringWithFormat:GLText(@"Siri 快捷指令服务只响应已安装的 App。签名把玻璃助手标识为“%@”，但实际安装为“%@”。请重新签名，让 application-identifier 后缀与当前 Bundle ID 一致并保持原 App Groups，不要让签名工具改 ID（改 ID 会变成新 App，请先导出备份）。hotd0g 已标记不可用，本次运行不再重试；worse_query 可用时其它功能不受影响。"), seen, installed];
     }
     if (!appID.length)
         return GLText(@"Siri 快捷指令服务切断了连接，当前签名没有 application-identifier。请使用能写入应用标识和描述文件的侧载工具重新签名安装。");
@@ -1589,8 +1590,9 @@ NSString *wq_hotdog_identity_problem(void)
 }
 
 // 读签名 application-identifier 原值与后缀。siriactionsd 按后缀找
-// LaunchServices 记录，后缀 != 安装 Bundle ID 就切断（4097）。多开副本
-// 把 Bundle ID 改成这个后缀、或换与原 ID 匹配的描述文件重签，才能对齐。
+// LaunchServices 记录，后缀 != 安装 Bundle ID 就切断（4097，isClone
+// 定义见 WCIsCloneBundleID）。把 Bundle ID 改成这个后缀、或换与当前
+// Bundle ID 匹配的描述文件重签，才能对齐。
 NSString *wq_hotdog_application_identifier(void)
 {
     WQHDTaskRef task = SecTaskCreateFromSelf(kCFAllocatorDefault);

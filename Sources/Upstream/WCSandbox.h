@@ -28,6 +28,16 @@ static inline WCSandboxRoute WCEffectiveSandboxRouteForAvailability(WCSandboxRou
     return requested;
 }
 
+/// isClone 的唯一定义：安装 Bundle ID 与签名 ID（application-identifier
+/// 后缀，即 signingBundleID）两者都非空且不一致。多开改 ID、或签名工具
+/// 改了 ID 都算；与原包 ID 无关——原包签名对不上为 YES，多开但签名已
+/// 对齐为 NO。签名 ID 为空是读不到签名（另有 identity problem 说明），
+/// 不冒充多开。所有判定处共用此函数，不要再各写一套。
+static inline BOOL WCIsCloneBundleID(NSString *_Nullable bundleID, NSString *_Nullable signingBundleID) {
+    return bundleID.length && signingBundleID.length &&
+           ![bundleID isEqualToString:signingBundleID];
+}
+
 static inline WCSandboxGrantPlan WCSandboxPlanGrant(WCSandboxRoute requested, BOOL worseQueryAvailable) {
     WCSandboxRoute route = WCEffectiveSandboxRouteForAvailability(requested, worseQueryAvailable);
     WCSandboxGrantPlan plan;

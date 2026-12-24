@@ -8,10 +8,16 @@ struct GlassFeatureHero: View {
     let tint: Color
     let tags: [String]
     let items: [(String, String)]
+    // 无包内 asset 的 App（如 Messenger）传 bundleID，按 iconURLs/iTunes Lookup 在线拉真图标。
+    var bundleID: String? = nil
+    var placeholderSymbol: String = "bubble.left.and.bubble.right.fill"
     var body: some View {
         VStack(spacing: 14) {
-            if icon.isEmpty {
-                Image(systemName: "bubble.left.and.bubble.right.fill").font(.system(size: 45)).foregroundStyle(tint)
+            if let bundleID {
+                RemoteAppIcon(bundleID: bundleID, size: 82, placeholderSymbol: placeholderSymbol, tint: tint)
+                    .shadow(color: tint.opacity(0.12), radius: 18, y: 8)
+            } else if icon.isEmpty {
+                Image(systemName: placeholderSymbol).font(.system(size: 45)).foregroundStyle(tint)
                     .frame(width: 82, height: 82).background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
             } else { NativeAppIcon(name: icon, size: 82).shadow(color: tint.opacity(0.12), radius: 18, y: 8) }
             VStack(spacing: 6) {
