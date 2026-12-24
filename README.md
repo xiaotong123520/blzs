@@ -69,3 +69,4 @@ The local tests use temporary fixtures and stand-ins for the authorization inter
 | `UpstreamManifest.json` | Upstream sources, versions, and file hashes |
 
 The complete project is distributed under **GPL-3.0-or-later**. See [LICENSE](LICENSE) for the full license text and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream and third-party attribution. The attribution document is currently in Simplified Chinese. Third-party icons, animations, and trademarks remain the property of their respective rights holders and are not relicensed under the project's code license.
+玻璃助手 © 2026 Tong · 微信 CintaLt，GPL-3.0-or-later
