@@ -48,8 +48,8 @@ targets:
     preBuildScripts:
       - name: Generate App Icons
         script: |
-          swift "$SRCROOT/make_icon.swift" "$SRCROOT/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
-          swift "$SRCROOT/make_christmas_icon.swift" "$SRCROOT/Assets.xcassets/AppIconChristmas.appiconset/AppIconChristmas.png"
+          env -u SDKROOT -u TARGET_BUILD_DIR xcrun --sdk macosx swift "$SRCROOT/make_icon.swift" "$SRCROOT/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+          env -u SDKROOT -u TARGET_BUILD_DIR xcrun --sdk macosx swift "$SRCROOT/make_christmas_icon.swift" "$SRCROOT/Assets.xcassets/AppIconChristmas.appiconset/AppIconChristmas.png"
         inputFiles:
           - $(SRCROOT)/make_icon.swift
           - $(SRCROOT)/make_christmas_icon.swift
