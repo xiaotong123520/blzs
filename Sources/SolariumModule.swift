@@ -138,7 +138,7 @@ struct SolariumModuleView: View {
             Section {
                 Toggle(GL("系统级 Solarium 强开"), isOn: Binding(
                     get: { model.enabled },
-                    set: { value in Task { await model.setEnabled(value) }) }
+                    set: { value in Task { await model.setEnabled(value) } }
                 ))
                 .disabled(model.busy)
                 Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。"))

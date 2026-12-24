@@ -45,6 +45,7 @@
 #import <sys/sysctl.h>
 #import <objc/message.h>
 #import <dlfcn.h>
+#import <string.h>
 
 static NSString *const kXHSBundle = @"com.xingin.discover";
 static NSString *const kXHSRepRel = @"Documents/XYStorageCoreRoot/Infra/storage.infra.configCenter/Files/storage.infra.configCenter.representation";

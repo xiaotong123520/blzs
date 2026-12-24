@@ -306,13 +306,13 @@ private struct ProbeAppDetailView: View {
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(GL("完成")) { showConnection = false } } }
             }
         }
-        .confirmationDialog(GL("还原最近备份？"), isPresented: $confirmRestore, titleVisibility: .visible) {
+        .confirmationDialog(Text(GL("还原最近备份？")), isPresented: $confirmRestore, titleVisibility: .visible) {
             Button(GL("还原"), role: .destructive) { Task { await model.restoreLatest(app: app) } }
             Button(GL("取消"), role: .cancel) {}
         } message: {
             Text(GL("将把最近一次备份的原文件写回 \(app.name) 容器；还原前会自动快照当前文件。"))
         }
-        .confirmationDialog(GL("写入自定义键？"), isPresented: $confirmCustom, titleVisibility: .visible) {
+        .confirmationDialog(Text(GL("写入自定义键？")), isPresented: $confirmCustom, titleVisibility: .visible) {
             Button(GL("备份后写入")) {
                 if let value = customValue {
                     Task {

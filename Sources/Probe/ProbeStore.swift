@@ -831,7 +831,12 @@ struct ProbeStore {
         }
         let key = keyName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw issue(GL("键名不能为空。")) }
-        let root = try (container ?? resolveContainer(app: app))
+        let root: String
+        if let container {
+            root = container
+        } else {
+            root = try resolveContainer(app: app)
+        }
         let summary = "\(key) = \(value.display)（自定义）"
         return try transact(app: app, container: root, relativePath: relativePath,
                             summary: summary, kind: "custom") { original in
