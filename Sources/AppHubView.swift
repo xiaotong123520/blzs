@@ -6,7 +6,6 @@ struct AppHubView: View {
     @State private var showAbout = false
     @State private var showSettings = false
     @State private var expandedGroups: [String: Bool] = [:]
-    @State private var searchText = ""
     @ObservedObject private var hot = HotUpdateStore.shared
 
     private var appVersion: String {
@@ -18,21 +17,14 @@ struct AppHubView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     if hot.ui?.showHero ?? true { hero }
-                    statCards
-                    if hot.ui?.showGlassPreview ?? true {
-                        NeteaseStyleGlassCard(title: hot.ui?.glassPreviewTitle ?? "晚风寄语",
-                                              subtitle: hot.ui?.glassPreviewText ?? "毛玻璃效果已适配 · 侧边栏与悬浮窗正常")
-                    }
                     if hot.config?.features?.showAnnouncementOnHome ?? false,
                        let a = hot.config?.announcement {
                         GlassCard { Text(a).font(.footnote).foregroundStyle(.secondary) }
                     }
-                    if searchText.isEmpty {
                     // 全部配置化：分组顺序/标题/显隐/抽屉/默认展开都走热更新 config
                     ForEach(orderedGroupConfigs, id: \.id) { cfg in
                         if cfg.visible ?? true { renderGroup(cfg) }
                     }
-                    } else { searchResults }
                     if hot.ui?.showNotice ?? true {
                     GlassCard {
                         Label(hot.ui?.noticeTitle ?? GL("操作前，先退出目标 App"), systemImage: "app.badge.checkmark")
@@ -47,7 +39,6 @@ struct AppHubView: View {
             }
             .background(GlassBackground(tint: GlassStyle.qqBlue))
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
-            .searchable(text: $searchText, prompt: GL("搜索应用"))
             .toolbar {
                 if hot.config?.features?.showSettings ?? true {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -117,156 +108,19 @@ struct AppHubView: View {
         if let kind = groupKind(cfg.id) {
             let modules = sortedModules(kind)
             let count = cfg.id == "experiment" ? ProbeCatalog.apps.count + HotUpdateStore.shared.extraProbeApps.count : modules.count
-            let expanded = expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(cfg.title ?? cfg.id).font(.title3.bold())
-                    Spacer()
-                    manageGlassButton
-                }.padding(.horizontal, 4)
-                VStack(alignment: .leading, spacing: 12) {
-                    Button {
-                        withAnimation(.smooth) { expandedGroups[cfg.id] = !expanded }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: cfg.id == "experiment" ? "flask.fill" : cfg.id == "system" ? "gearshape.fill" : "checkmark.seal.fill")
-                                .font(.title3).foregroundStyle(GlassStyle.qqBlue)
-                                .frame(width: 44, height: 44)
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(cfg.title ?? cfg.id).font(.headline).foregroundStyle(.primary)
-                                    Text(GL("\(count) 个")).font(.caption).foregroundStyle(.secondary)
-                                    if cfg.id == "experiment" {
-                                        Text("BETA").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
-                                            .padding(.horizontal, 6).padding(.vertical, 2)
-                                            .background(Color.orange.opacity(0.14), in: Capsule())
-                                    }
-                                }
-                                Text(cfg.subtitle ?? "").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(expanded ? GL("展开中") : GL("已收起")).font(.caption).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                                .rotationEffect(.degrees(expanded ? 180 : 0))
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    if expanded {
-                        Divider()
-                        ForEach(modules) { module in
-                            NavigationLink { module.makeDestination() } label: { appItemRow(module, groupID: cfg.id) }
-                                .buttonStyle(.plain)
-                        }
-                        if cfg.id == "experiment" { featuredCards }
-                        Button(GL("收起分组")) { withAnimation(.smooth) { expandedGroups[cfg.id] = false } }
-                            .font(.caption.weight(.semibold))
+            if cfg.drawer ?? false {
+                drawerSection(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", modules: modules,
+                              count: count, expanded: Binding(
+                                get: { expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false },
+                                set: { expandedGroups[cfg.id] = $0 }),
+                              extra: { if cfg.id == "experiment" { featuredCards } })
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionHeader(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", count: count)
+                    ForEach(modules) { module in
+                        NavigationLink { module.makeDestination() } label: { moduleCard(module) }.buttonStyle(.plain)
                     }
-                }
-                .padding(16)
-                .neteaseGlass(cornerRadius: 22)
-            }
-        }
-    }
-    @ViewBuilder private var manageGlassButton: some View {
-        if #available(iOS 26.0, *) {
-            Button(GL("管理玻璃")) { showSettings = true }.buttonStyle(.glass).font(.caption.weight(.semibold))
-        } else {
-            Button(GL("管理玻璃")) { showSettings = true }.buttonStyle(.bordered).font(.caption.weight(.semibold))
-        }
-    }
-    // 顶部统计卡：真实数据（已适配/实验适配/全部应用），GlassEffectContainer 融合
-    @ViewBuilder private var statCards: some View {
-        let verified = sortedModules(.verified).count
-        let experiment = ProbeCatalog.apps.count + HotUpdateStore.shared.extraProbeApps.count
-        let cards = HStack(spacing: 12) {
-            statCard(title: GL("已适配"), value: verified, symbol: "checkmark.seal.fill", tint: .green)
-            statCard(title: GL("实验适配"), value: experiment, symbol: "flask.fill", tint: .orange)
-            statCard(title: GL("全部应用"), value: verified + experiment, symbol: "square.grid.2x2.fill", tint: GlassStyle.qqBlue)
-        }
-        if #available(iOS 26.0, *) { GlassEffectContainer { cards } } else { cards }
-    }
-    private func statCard(title: String, value: Int, symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: symbol).foregroundStyle(tint)
-            Text("\(value)").font(.title2.bold())
-            Text(title).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
-            .neteaseGlass(cornerRadius: 18, interactive: true)
-    }
-    @ViewBuilder private var searchResults: some View {
-        let q = searchText.lowercased()
-        let mods = registry.modules.filter {
-            (hot.moduleOverride($0.id)?.title ?? $0.title).lowercased().contains(q) || $0.id.lowercased().contains(q)
-        }
-        let apps = ProbeCatalog.allApps.filter { $0.name.lowercased().contains(q) || ($0.bundleID ?? "").lowercased().contains(q) }
-        VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(title: GL("搜索结果"), subtitle: searchText, count: mods.count + apps.count)
-            ForEach(mods) { module in
-                NavigationLink { module.makeDestination() } label: { appItemRow(module, groupID: "verified") }.buttonStyle(.plain)
-            }
-            ForEach(apps.prefix(30)) { app in
-                NavigationLink { ProbeAppDetailView(app: app, model: ProbeModuleModel()).tint(ProbeModuleModel.tint) } label: {
-                    GlassCard {
-                        HStack(spacing: 12) {
-                            RemoteAppIcon(bundleID: app.bundleID, size: 48, placeholderSymbol: "app.fill", tint: .secondary)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(app.name).font(.headline).foregroundStyle(.primary)
-                                Text(app.bundleID ?? "").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            statusCapsule(experiment: true)
-                        }
-                    }
-                }.buttonStyle(.plain)
-            }
-            if mods.isEmpty && apps.isEmpty { Text(GL("没有找到应用")).foregroundStyle(.secondary) }
-        }
-    }
-    private func statusCapsule(experiment: Bool) -> some View {
-        Text(experiment ? GL("实验中") : GL("可体验"))
-            .font(.system(size: 10, weight: .bold)).foregroundStyle(experiment ? .orange : .green)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background((experiment ? Color.orange : Color.green).opacity(0.14), in: Capsule())
-    }
-    // AppItemRow：真实图标/名称/分类/状态/描述/标签/查看详情跳转
-    private func appItemRow(_ module: GlassAppModule, groupID: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                moduleIcon(module, size: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(hot.moduleOverride(module.id)?.title ?? GLText(module.title)).font(.headline).foregroundStyle(.primary)
-                    Text(groupID == "experiment" ? GL("实验适配") : groupID == "system" ? GL("系统") : GL("已适配"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                statusCapsule(experiment: groupID == "experiment")
-            }
-            Text(hot.moduleOverride(module.id)?.subtitle ?? GLText(module.subtitle))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            FlowTags(tags: hot.moduleOverride(module.id)?.capabilities ?? module.capabilities, tint: module.tint)
-            detailGlassLabel
-        }.padding(14).neteaseGlass(cornerRadius: 16, interactive: true)
-    }
-    @ViewBuilder private var detailGlassLabel: some View {
-        if #available(iOS 26.0, *) {
-            Text(GL("查看详情")).font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                .glassEffect(.regular.interactive(), in: .capsule)
-        } else {
-            Text(GL("查看详情")).font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                .background(.ultraThinMaterial, in: Capsule())
-        }
-    }
-    @ViewBuilder private func moduleIcon(_ module: GlassAppModule, size: CGFloat) -> some View {
-        if module.id.contains(".") && !module.id.hasPrefix("probe.") && !module.id.hasPrefix("system.") {
-            RemoteAppIcon(bundleID: module.id, size: size, placeholderSymbol: module.symbol, tint: module.tint,
-                          fallbackAsset: { if case .asset(let n) = module.iconStyle { return n }; return nil }())
-        } else {
-            switch module.iconStyle {
-            case .asset(let name): NativeAppIcon(name: name, size: size)
-            case .xBrand: XBrandIcon(size: size)
-            case .symbol:
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(module.tint.opacity(0.12)).frame(width: size, height: size)
-                    Image(systemName: module.symbol).font(.system(size: size * 0.44)).foregroundStyle(module.tint.gradient)
+                    if cfg.id == "experiment" { featuredCards }
                 }
             }
         }

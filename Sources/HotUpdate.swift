@@ -31,9 +31,6 @@ struct RemoteConfig: Codable {
         var heroSubtitle: String?
         var heroBadges: [String]?
         var showHero: Bool?
-        var showGlassPreview: Bool?
-        var glassPreviewTitle: String?
-        var glassPreviewText: String?
         var showNotice: Bool?
         var noticeTitle: String?
         var noticeText: String?
