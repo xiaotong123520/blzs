@@ -86,7 +86,23 @@ final class QQAppModel: ObservableObject {
     var cacheComplete: Bool { cacheKnown && cacheMissing == 0 }
     var canOperate: Bool { !busy && current?.readable == true && !container.isEmpty }
 
+    private var lastAppendText = ""
+    private var lastAppendCount = 0
     private func append(_ text: String) {
+        // 连续相同日志合并为一行 ×N，不刷屏（如图标资源完整连刷多次）。
+        if text == lastAppendText, lastAppendCount >= 1 {
+            lastAppendCount += 1
+            var lines = log.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            if lines.last == "" { lines.removeLast() }
+            if !lines.isEmpty {
+                let stamp = DateFormatter.localizedString(from: .now, dateStyle: .none, timeStyle: .medium)
+                lines[lines.count - 1] = "[\(stamp)] \(text)（×\(lastAppendCount)）"
+                log = lines.joined(separator: "\n") + "\n"
+                return
+            }
+        }
+        lastAppendText = text
+        lastAppendCount = 1
         let stamp = DateFormatter.localizedString(from: .now, dateStyle: .none, timeStyle: .medium)
         log += "[\(stamp)] \(text)\n"
     }
@@ -205,7 +221,7 @@ final class QQAppModel: ObservableObject {
             if state.ok { apply(state) }
         } else { error = result.message }
     }
-    func clearLog() { log = "" }
+    func clearLog() { log = ""; lastAppendText = ""; lastAppendCount = 0 }
 #if targetEnvironment(simulator)
     private func previewState() {
         accounts = [QQAccount(uin: "123456789", grayEnabled: true, styleEnabled: true, userEnabled: true, readable: true, error: "", canRestore: true),

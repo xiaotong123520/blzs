@@ -49,6 +49,17 @@ void WCSandboxLog(NSString *format, ...) {
     if (!line.length) return;
     WCSandboxLogStorage();
     [gSandboxLogLock lock];
+    // 连续相同日志合并 ×N，不刷屏。
+    NSString *last = gSandboxLogLines.lastObject;
+    if (last && ([last isEqualToString:line] ||
+                 [last hasPrefix:[line stringByAppendingString:@"（×"]])) {
+        static NSUInteger repeatCount;
+        repeatCount++;
+        gSandboxLogLines[gSandboxLogLines.count - 1] =
+            [NSString stringWithFormat:@"%@（×%lu）", line, (unsigned long)(repeatCount + 1)];
+        [gSandboxLogLock unlock];
+        return;
+    }
     [gSandboxLogLines addObject:line];
     while (gSandboxLogLines.count > kSandboxLogLineLimit) [gSandboxLogLines removeObjectAtIndex:0];
     [gSandboxLogLock unlock];
