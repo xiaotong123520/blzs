@@ -7,7 +7,7 @@ struct AppHubView: View {
     @State private var showSettings = false
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.1"
     }
 
     var body: some View {
@@ -78,6 +78,9 @@ struct AppHubView: View {
     private func moduleCard(_ module: GlassAppModule) -> some View {
         GlassCard {
             HStack(spacing: 14) {
+                if module.id.contains(".") && !module.id.hasPrefix("probe.") && !module.id.hasPrefix("system.") {
+                    RemoteAppIcon(bundleID: module.id, placeholderSymbol: module.symbol, tint: module.tint)
+                } else {
                 switch module.iconStyle {
                 case .asset(let name):
                     NativeAppIcon(name: name)
@@ -89,6 +92,7 @@ struct AppHubView: View {
                         Image(systemName: module.symbol).font(.system(size: 27, weight: .medium))
                             .foregroundStyle(module.tint.gradient)
                     }
+                }
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(LocalizedStringKey(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)

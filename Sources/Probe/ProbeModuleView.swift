@@ -217,12 +217,8 @@ struct ProbeModuleView: View {
     private func appRow(_ app: ProbeApp) -> some View {
         GlassCard {
             HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18).fill(tint.opacity(app.canProbe ? 0.12 : 0.05))
-                        .frame(width: 62, height: 62)
-                    Image(systemName: "magnifyingglass").font(.system(size: 27, weight: .medium))
-                        .foregroundStyle(app.canProbe ? tint : Color.secondary)
-                }
+                RemoteAppIcon(bundleID: app.bundleID, placeholderSymbol: "magnifyingglass",
+                              tint: app.canProbe ? tint : Color.secondary)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(app.name).font(.system(size: 21, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
