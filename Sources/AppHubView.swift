@@ -109,7 +109,7 @@ struct AppHubView: View {
             Form {
                 Section {
                     LabeledContent(GL("名称"), value: GL("玻璃助手"))
-                    LabeledContent(GL("作者"), value: "Tong")
+                    LabeledContent(GL("作者"), value: "Tong · 微信 CintaLt")
                     LabeledContent(GL("版本"), value: appVersion)
                     Text(GL("各应用的开关与备份分别管理。QQ 资源只在缺失时补齐。B 站国内版与国际版会自动读取配置状态，点击开关后才写入。"))
                         .font(.footnote).foregroundStyle(.secondary)
