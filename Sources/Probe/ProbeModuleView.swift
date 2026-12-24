@@ -116,6 +116,27 @@ final class ProbeModuleModel: ObservableObject {
         apply(reply, app: app)
     }
 
+    func repairFloatingPlayer(app: ProbeApp) async {
+        guard !busy, app.canProbe else { return }
+        busy = true
+        defer { busy = false }
+        error = ""
+        message = ""
+        let container = scan?.container
+        let reply = await GlassWorker.shared.run {
+            let store = ProbeStore()
+            do {
+                let text = try store.repairFloatingPlayer(app: app, container: container)
+                return ProbeReply(scan: try? store.scan(app: app),
+                                  backup: store.latestBackup(app: app), message: text)
+            } catch {
+                return ProbeReply(backup: store.latestBackup(app: app),
+                                  error: error.localizedDescription)
+            }
+        }
+        apply(reply, app: app)
+    }
+
     func restoreLatest(app: ProbeApp) async {
         guard !busy, app.canProbe else { return }
         busy = true
@@ -458,6 +479,13 @@ private struct ProbeAppDetailView: View {
             }
             .buttonStyle(.borderedProminent).tint(.orange).disabled(model.busy)
             .accessibilityIdentifier("probe.experiment")
+            Text(GL("底部播放栏点不开？多半是底栏/重设计/Solarium 冲突键的玻璃层盖住悬浮播放栏。点下面只删冲突键、保留其它实验键，不是整文件还原；今后对网易云等悬浮播放栏 App 写入时自动排除冲突键。"))
+                .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
+            Button { Task { await model.repairFloatingPlayer(app: app) } } label: {
+                Label(GL("修复底部播放栏点不开"), systemImage: "wrench.and.screwdriver").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered).disabled(model.busy)
+            .accessibilityIdentifier("probe.repairPlayer")
         }
     }
 

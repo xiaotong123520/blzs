@@ -926,6 +926,73 @@ struct ProbeStore {
         "com.apple.SwiftUI.IgnoreSolariumHardwareCheck"
     ]
 
+    /// 底部悬浮播放栏冲突键（2.5.2 修复网易云底部播放点不开）：
+    /// 网易云等音乐 App 的迷你播放栏悬浮在底栏上方，tabbar/redesign/
+    /// adaptive_layout/new_ui 类键会改底栏布局或加一层玻璃底栏，
+    /// 透明覆盖层盖住播放栏导致点不开；solarium 与 com.apple.SwiftUI.*
+    /// 系统门控键写进单个 App 偏好会强开系统玻璃组件，同样可能拦截触摸。
+    /// 这类 App 只写纯 liquid_glass 命名键，冲突键一律排除。
+    static let floatingPlayerBundleIDs: Set<String> = [
+        "com.netease.cloudmusic", "com.tencent.QQMusic", "com.kugou.kugou1002"
+    ]
+    static func isConflictKey(_ key: String) -> Bool {
+        let k = key.lowercased()
+        return k.contains("tabbar") || k.contains("tab_bar") || k.contains("redesign")
+            || k.contains("adaptive_layout") || k.contains("new_ui") || k.contains("solarium")
+            || k.hasPrefix("com.apple.swiftui.")
+    }
+    /// 实际写入的候选键：悬浮播放栏 App 排除冲突键；
+    /// com.apple.SwiftUI.* 系统键对所有 App 都不再写进单个偏好（归系统 Solarium 模块）。
+    static func experimentKeys(for bundle: String) -> [String] {
+        experimentCandidateKeys.filter { key in
+            if key.hasPrefix("com.apple.SwiftUI.") { return false }
+            if floatingPlayerBundleIDs.contains(bundle), isConflictKey(key) { return false }
+            return true
+        }
+    }
+
+    /// 定点修复底部播放栏点不开：只删冲突键，保留其它实验键，不做整文件还原。
+    /// 写前备份、写后回读、失败回滚，与实验写入同一事务。
+    func repairFloatingPlayer(app: ProbeApp, container: String?) throws -> String {
+        let bundle = try bundleID(of: app)
+        let relativePath = "Library/Preferences/\(bundle).plist"
+        let root = try container ?? resolveContainer(app: app)
+        return try withAccess(app: app, container: root) { containerRoot in
+            let target = try safePath(root: containerRoot, relativePath: relativePath, leafMustExist: false)
+            guard FileManager.default.fileExists(atPath: target.path),
+                  let original = try? readFile(target, limit: Self.writeFileSizeLimit),
+                  let parsed = try? PropertyListSerialization.propertyList(from: original, format: nil),
+                  var dictionary = parsed as? [String: Any] else {
+                return GL("未找到偏好文件，无冲突键可修。若仍点不开，请关系统 Solarium 全局开关后重开 \(app.name)。")
+            }
+            let removed = dictionary.keys.filter { Self.isConflictKey($0) }
+            guard !removed.isEmpty else {
+                return GL("偏好里没有冲突键。若仍点不开，多半是系统 Solarium 全局开关的玻璃底栏盖住播放栏，请关掉它后完全退出并重开 \(app.name)。")
+            }
+            removed.forEach { dictionary.removeValue(forKey: $0) }
+            let output = try PropertyListSerialization.data(fromPropertyList: dictionary, format: .binary, options: 0)
+            let summary = GL("修复底部播放栏：删除 \(removed.count) 个冲突键")
+            let backupDirectory = try backup(original: original, app: app, container: containerRoot,
+                                             relativePath: relativePath, summary: summary, kind: "repair")
+            let attributes = try FileManager.default.attributesOfItem(atPath: target.path)
+            do {
+                try write(output, to: target, attributes: attributes)
+                let readback = try readFile(target, limit: Self.writeFileSizeLimit)
+                guard let reparsed = try PropertyListSerialization.propertyList(from: readback, format: nil) as? [String: Any],
+                      !reparsed.keys.contains(where: { Self.isConflictKey($0) }) else {
+                    throw issue(GL("修复回读不一致。"))
+                }
+            } catch {
+                let failure = error.localizedDescription
+                do { try write(original, to: target, attributes: attributes) }
+                catch { throw issue(failure + GL("。回滚未完成，原文件保存在：\(backupDirectory.path)")) }
+                throw issue(failure + GL("。已恢复修复前的文件。"))
+            }
+            GlassSandboxRecordDiagnostic(GL("修复底部播放栏 \(app.name)：删冲突键 \(removed.count)"))
+            return GL("已删 \(removed.count) 个冲突键（底栏/重设计/Solarium 类），其它实验键保留。请完全退出并重新打开 \(app.name)，底部播放栏应可点开；若仍不行，再关系统 Solarium 全局开关。")
+        }
+    }
+
     /// 实验模式：把候选键批量写入目标 App 的偏好 plist
     /// （Library/Preferences/<bundle>.plist，不存在则新建）。写前完整备份、
     /// 写后回读校验、失败回滚；还原走「还原最近备份」。
@@ -950,7 +1017,7 @@ struct ProbeStore {
             }
             var written = 0
             var skipped = 0
-            for key in Self.experimentCandidateKeys {
+            for key in Self.experimentKeys(for: bundle) {
                 if let existing = dictionary[key] {
                     if isBool(existing), let number = existing as? NSNumber {
                         if !number.boolValue { dictionary[key] = true; written += 1 }
@@ -976,7 +1043,7 @@ struct ProbeStore {
                 let readback = try readFile(target, limit: Self.writeFileSizeLimit)
                 guard readback == output,
                       let reparsed = try PropertyListSerialization.propertyList(from: readback, format: nil) as? [String: Any],
-                      Self.experimentCandidateKeys.allSatisfy({ key in
+                      Self.experimentKeys(for: bundle).allSatisfy({ key in
                           guard let value = reparsed[key] else { return true }
                           return !isBool(value) || (value as? NSNumber)?.boolValue == true
                       }) else {
