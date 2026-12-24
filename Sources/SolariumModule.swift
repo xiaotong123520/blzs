@@ -110,7 +110,7 @@ final class SolariumAppModel: ObservableObject {
         busy = true
         defer { busy = false }
         do {
-            enabled = try await GlassWorker.shared.run { Result { try SolariumStore.inspect() } }.get()
+            enabled = try await GlassWorker.shared.run { Result(catching: { try SolariumStore.inspect() }) }.get()
         } catch {
             self.error = error.localizedDescription
         }
@@ -122,7 +122,7 @@ final class SolariumAppModel: ObservableObject {
         defer { busy = false }
         error = nil
         do {
-            message = try await GlassWorker.shared.run { Result { try SolariumStore.setEnabled(value) } }.get()
+            message = try await GlassWorker.shared.run { Result(catching: { try SolariumStore.setEnabled(value) }) }.get()
             enabled = value
         } catch {
             self.error = error.localizedDescription
@@ -138,7 +138,7 @@ struct SolariumModuleView: View {
             Section {
                 Toggle(GL("系统级 Solarium 强开"), isOn: Binding(
                     get: { model.enabled },
-                    set: { value in Task { await model.setEnabled(value) } }
+                    set: { value in Task { await model.setEnabled(value) }) }
                 ))
                 .disabled(model.busy)
                 Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。"))

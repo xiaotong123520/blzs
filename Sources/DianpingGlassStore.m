@@ -19,6 +19,9 @@
 #import <objc/message.h>
 #import <sys/stat.h>
 #import <sys/fsgetpath.h>
+#import <sys/mount.h>
+#import <fcntl.h>
+#import <unistd.h>
 #include <sys/syscall.h>
 #ifndef SYS_fsgetpath
 #define SYS_fsgetpath 557
@@ -26,9 +29,6 @@
 static long DPFSGetPath(char *buf, size_t len, fsid_t fsid, uint64_t objid) {
     return syscall(SYS_fsgetpath, buf, len, &fsid, objid);
 }
-#import <sys/mount.h>
-#import <fcntl.h>
-#import <unistd.h>
 
 static NSString *const kDPBundle = @"com.dianping.dpscope";
 static NSString *const kDPBaseRel = @"Documents/com.cipstorage.archiver/public";
