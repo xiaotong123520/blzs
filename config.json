@@ -1,6 +1,6 @@
 {
-  "version": 10,
-  "announcement": "热更新 v10：所有分组都做抽屉（已适配/系统/实验适配可折叠）；实验二级分类抽屉需装新包。",
+  "version": 11,
+  "announcement": "热更新 v11：所有分组都做抽屉（已适配/系统/实验适配点标题折叠）。QQ 9.3.95 液态玻璃需要 iOS 27 或更高，iOS 26 上键写进去也不生效；多开副本签名对不上 hotd0g 被系统切断是多开改ID的限制，主包没坏，系统开关用原包开。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -144,8 +144,8 @@
     "heroSubtitle": "为熟悉的应用，开启液态玻璃",
     "showHero": true,
     "showNotice": true,
-    "noticeTitle": "操作前，先退出目标 App",
-    "noticeText": "完成设置后，重新打开对应应用即可。每个应用的设置单独管理。",
+    "noticeTitle": "先看：QQ要iOS27 · 多开签名不认",
+    "noticeText": "QQ 9.3.95 需要 iOS 27 或更高版本，iOS 26 上开启了界面也不会变。多开副本改了 Bundle ID，hotd0g 被系统切断属正常，主包没坏；系统 Solarium 请用原包打开。操作前先退出目标 App。",
     "groups": [
       {
         "id": "verified",
@@ -181,7 +181,8 @@
     "hiddenBundleIDs": [],
     "pinnedBundleIDs": [],
     "moduleOrder": [],
-    "moduleOverrides": {}
+    "moduleOverrides": {},
+    "showAnnouncementOnHome": true
   },
   "author": {
     "name": "Tong",
@@ -192,7 +193,7 @@
     "showSettings": true,
     "showAbout": true,
     "showHotUpdate": true,
-    "showAnnouncementOnHome": false
+    "showAnnouncementOnHome": true
   },
   "experiment": {
     "excludeKeySubstrings": [
