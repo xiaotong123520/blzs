@@ -7,6 +7,9 @@ struct AppHubView: View {
     let startupNoticeAcknowledged: Bool
     @State private var showAbout = false
     @State private var showSettings = false
+    // 首页是否在导航栈顶：push 进模块详情（含详情里的 sheet/文件选择器）时
+    // onDisappear 置 false，弹窗队列一律等待，pop 回首页 onAppear 再续推进。
+    @State private var homeVisible = false
     @State private var expandedGroups: [String: Bool] = [:]
     @ObservedObject private var hot = HotUpdateStore.shared
     @AppStorage("snowEnabled") private var snowEnabled = true
@@ -16,7 +19,13 @@ struct AppHubView: View {
     // 平安夜/新公告都复用首次进入须知的 GlassNoticePopup 样式，不用系统 alert。
     @State private var christmasScheduled = false
     @State private var christmasResolved = false // 已点掉，或判定本次不该弹
+    // 只数真正呈现过的次数（防呈现后被外部关掉时无限重弹）；排期后因开 sheet/
+    // 进子页面等闸门变化没弹成的，不计数、不消耗，闸门恢复后照常再排。
     @State private var christmasAttempts = 0
+    // 呈现满 3 次仍没点掉才置 true：advance 不再自动重开这一级（防与公告/换图标
+    // 互相重排成死循环），只等回首页/关 sheet 时 reopenChristmasIfDue 重开。
+    // 因「当时不到期」而 resolved 的不置此标记，跨到 12/24 后下一次 advance 自动重开。
+    @State private var christmasExhausted = false
     @State private var pendingIconApply = false // 换图标请求已排队，等平安夜/公告弹窗先走完
     @State private var iconApplyScheduled = false
     @State private var christmasShownYear: Int?
@@ -28,12 +37,48 @@ struct AppHubView: View {
     @State private var shownAnnouncementText: String? // 弹窗显示时的文案快照
     @State private var shownAnnouncementHash: String?
     @State private var hotRefreshFinished = false
-    private static let announcementReadKey = "announcementLastReadHash"
+    private static let announcementReadKey = "announcementLastReadHash" // 旧版单 hash，迁移种子
+    private static let announcementReadHashesKey = "announcementReadHashes"
+    private static let announcementReadHashesLimit = 100
     /// 内容 hash（FNV-1a 64 位，跨启动稳定；只作已读标记，不作安全用途）。
     private static func announcementContentHash(_ text: String) -> String {
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
         return String(hash, radix: 16)
+    }
+    /// hash 前归一化：NFC + 换行统一 LF + 去行尾空白 + 去首尾空白。
+    /// 只改不可见字符的 config 编辑不算新公告，不重弹。
+    private static func normalizedAnnouncementText(_ text: String) -> String {
+        let unified = text.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        return unified.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { part -> String in
+                var line = String(part)
+                while let last = line.last, last == " " || last == "\t" { line.removeLast() }
+                return line
+            }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    /// 已读 hash 集合（新 key 数组 + 旧单 hash 种子）：只记最后一个时
+    /// A→B→A 会把已读的 A 再弹一次；记集合则读过的文案永不重弹，
+    /// 新文案 hash 不在集合里照常弹，不漏。公告极少，封顶防无限增长。
+    private static func announcementReadHashes() -> [String] {
+        var hashes = UserDefaults.standard.stringArray(forKey: announcementReadHashesKey) ?? []
+        if let legacy = UserDefaults.standard.string(forKey: announcementReadKey),
+           !hashes.contains(legacy) { hashes.append(legacy) }
+        return hashes
+    }
+    private static func markAnnouncementRead(_ hashesToAdd: [String]) {
+        var hashes = announcementReadHashes()
+        for hash in hashesToAdd where !hashes.contains(hash) { hashes.append(hash) }
+        if hashes.count > announcementReadHashesLimit {
+            hashes.removeFirst(hashes.count - announcementReadHashesLimit)
+        }
+        UserDefaults.standard.set(hashes, forKey: announcementReadHashesKey)
+        // 点掉即已读须落盘：紧接着杀进程也不能下次重弹。
+        _ = UserDefaults.standard.synchronize()
     }
     // 已弹标记按年存（如 christmasShownOnce_2026），每年圣诞各弹一次；
     // 旧无年份 key 只认 2026 年（它就是 2026 年置的），今年不重复弹、明年不受它挡。
@@ -86,11 +131,14 @@ struct AppHubView: View {
             // 平安夜/新公告弹窗是 NavigationStack 上的 GlassNoticePopup overlay
             // （首次进入须知同款样式），不再用系统 alert，见 body 末尾。
             .onAppear {
+                homeVisible = true
                 // 不再直接换图标/弹平安夜：先排队，由 advanceLaunchPopups 串行推进
                 // （须知确认 → 平安夜弹窗点掉 → 新公告点掉 → 才换图标弹系统弹窗）。
+                // 从详情 pop 回首页也走这里：在详情期间排队的弹窗在此续推进。
                 reopenChristmasIfDue()
                 requestIconApply()
             }
+            .onDisappear { homeVisible = false }
             .onChange(of: startupNoticeAcknowledged) { _, acknowledged in
                 if acknowledged { advanceLaunchPopups() }
             }
@@ -103,10 +151,8 @@ struct AppHubView: View {
                 }
                 advanceLaunchPopups()
             }
-            .onChange(of: showAbout) { _, showing in if !showing { advanceLaunchPopups() } }
-            .onChange(of: showSettings) { _, showing in if !showing { advanceLaunchPopups() } }
             // 热更新公告变了（或关于页手动检查出新公告）：走串行队列弹一次；
-            // sheet 打开时 advance 会先等，关 sheet 时由上面的 onChange 再推进。
+            // sheet/详情打开时 advance 会先等，关 sheet（onDismiss）/回首页再推进。
             .onChange(of: hot.config?.announcement) { _, _ in advanceLaunchPopups() }
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
             .toolbar {
@@ -128,11 +174,31 @@ struct AppHubView: View {
                 }
                 }
             }
-            .sheet(isPresented: $showAbout) { aboutSheet }
-            .sheet(isPresented: $showSettings) { LanguageSettingsView() }
+            // onDismiss 在 sheet 收起动画完成后才触发（onChange 在动画开始时就触发，
+            // 弹窗/系统换图标弹窗可能抢在收起途中被吞）；续推进前先重开到期的
+            // 平安夜一级并重排换图标，覆盖 sheet 开着跨过午夜/节日窗口的情况。
+            .sheet(isPresented: $showAbout, onDismiss: resumeLaunchPopups) { aboutSheet }
+            .sheet(isPresented: $showSettings, onDismiss: resumeLaunchPopups) { LanguageSettingsView() }
             .task {
                 AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
+                // 公告/换图标都等首次 refresh，但等待必须有界：网络挂住时
+                // URLSession 可能几十秒不返回，队列不能无限停在这一级。
+                // 10 秒未回就先按缓存公告判定并放行队列，refresh 本身不取消、
+                // 继续在后台跑；它回来后若公告变了，onChange 会再走队列弹新文案。
+                // 有界等待只绑定本次 .task：在首页等满 10 秒才按缓存判定；
+                // 进二级页 .task 取消时一并取消它，不能回首页后拿缓存旧
+                // 公告先弹、refresh 出新公告再弹一次。
+                let waitTask: Task<Void, Never>? = hotRefreshFinished ? nil : Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(10))
+                    guard !Task.isCancelled, !hotRefreshFinished else { return }
+                    hotRefreshFinished = true
+                    requestIconApply()
+                }
                 await hot.refresh()
+                waitTask?.cancel()
+                // 被取消不算首次 refresh 完成：不解锁判定、不排换图标，
+                // 回首页 .task 重跑 refresh 后再判定，不漏弹。
+                guard !Task.isCancelled else { return }
                 // 首次 refresh 完成（成功或失败都算）后才判定新公告：
                 // 成功看远程新文案，失败看缓存文案，都只弹一次。
                 hotRefreshFinished = true
@@ -153,6 +219,7 @@ struct AppHubView: View {
                     accessibilityIdentifier: "christmasPopup",
                     confirmAccessibilityIdentifier: "christmasPopupConfirm"
                 ) {
+                    guard showChristmas else { return } // 防连点重复推进队列
                     // 点掉才置已弹：弹窗没真正显示/没点掉前不消耗这一次。
                     // 用弹窗排期那年的 key（弹窗跨年才点掉也不误记到下一年），顺手清掉旧 key。
                     let year = christmasShownYear ?? Calendar.current.component(.year, from: Date())
@@ -170,9 +237,13 @@ struct AppHubView: View {
                     accessibilityIdentifier: "announcementPopup",
                     confirmAccessibilityIdentifier: "announcementPopupConfirm"
                 ) {
-                    // 点掉才记已读（按显示快照的 hash，期间远程再变也不误记新文案）。
+                    guard showAnnouncement else { return } // 防连点重复推进队列
+                    // 点掉才记已读（按显示快照的 hash，期间远程再变也不误记新文案）；
+                    // 归一化 hash 与旧版未归一化 hash 一并记，两种比对都不重弹。
                     if let hash = shownAnnouncementHash {
-                        UserDefaults.standard.set(hash, forKey: Self.announcementReadKey)
+                        Self.markAnnouncementRead(
+                            [hash, shownAnnouncementText.map { Self.announcementContentHash($0) }]
+                                .compactMap { $0 })
                     }
                     showAnnouncement = false
                     shownAnnouncementText = nil
@@ -199,8 +270,11 @@ struct AppHubView: View {
         guard hotRefreshFinished, let raw = hot.config?.announcement else { return nil }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
-        let hash = Self.announcementContentHash(text)
-        guard UserDefaults.standard.string(forKey: Self.announcementReadKey) != hash else { return nil }
+        let hash = Self.announcementContentHash(Self.normalizedAnnouncementText(text))
+        // 旧版已读 hash 是对未归一化文案算的，一并比对，升级后不重弹。
+        let legacyHash = Self.announcementContentHash(text)
+        let readHashes = Self.announcementReadHashes()
+        guard !readHashes.contains(hash), !readHashes.contains(legacyHash) else { return nil }
         return (text, hash)
     }
     private func requestIconApply() {
@@ -213,28 +287,58 @@ struct AppHubView: View {
         guard christmasDueYear != nil, !showChristmas, !christmasScheduled else { return }
         christmasResolved = false
         christmasAttempts = 0
+        christmasExhausted = false
     }
-    /// 串行推进：须知未确认 / sheet 打开时一律等待（确认、关 sheet 时由 onChange 再推进）；
+    /// 弹窗闸门：须知已确认、首页在栈顶、根 sheet 都关着，才允许推进。
+    private var launchPopupGateOpen: Bool {
+        startupNoticeAcknowledged && homeVisible && !showAbout && !showSettings
+    }
+    /// 关 sheet 后续推进（见 .sheet onDismiss）。
+    private func resumeLaunchPopups() {
+        reopenChristmasIfDue()
+        requestIconApply()
+    }
+    /// 串行推进：须知未确认 / sheet 打开 / 已 push 进详情时一律等待
+    /// （确认、关 sheet、pop 回首页时再推进）；
     /// 平安夜、新公告弹窗未走完前换图标只排队，点掉后延迟 0.6s 等弹窗收起才换，
     /// 系统弹窗因此永远排在它们之后，不会把它们吞掉。
     private func advanceLaunchPopups() {
-        guard startupNoticeAcknowledged, !showAbout, !showSettings else { return }
+        guard launchPopupGateOpen else { return }
+        // 自愈：公告标记为显示中却没有文案快照时 overlay 什么都不渲染，
+        // 若不清理，队列会永久停在这一级（公告/换图标都推进不了）。
+        if showAnnouncement, shownAnnouncementText == nil {
+            showAnnouncement = false
+            shownAnnouncementHash = nil
+        }
+        // 当时不到期而 resolved、之后跨到 12/24 的：下一次 advance 自动重开，
+        // 不必等回首页/关 sheet（公告正在显示时先等它点掉，确认时会再 advance）。
+        // 呈现满 3 次 exhausted 的不在此重开，防重排死循环（见 christmasExhausted）。
+        if christmasResolved, !christmasExhausted, christmasDueYear != nil,
+           !showAnnouncement, !announcementScheduled {
+            christmasResolved = false
+            christmasAttempts = 0
+        }
         if !christmasResolved {
+            // 公告已在显示/已排期时平安夜不抢占（回首页 reopen 或跨午夜都可能
+            // 撞上）：等公告点掉后由其确认动作再 advance，平安夜随后、换图标最后。
+            guard !showAnnouncement, !announcementScheduled else { return }
             guard !showChristmas, !christmasScheduled else { return }
-            // 不该弹、或本次启动已被吞满 3 次：放行下一级（已弹标记未置，
+            // 不该弹、或本次启动已呈现满 3 次没点掉：放行下一级（已弹标记未置，
             // 下次启动/回首页仍会再弹，不消耗这次）。
             guard christmasDueYear != nil, christmasAttempts < 3 else {
+                christmasExhausted = christmasDueYear != nil
                 christmasResolved = true
                 advanceLaunchPopups()
                 return
             }
             christmasScheduled = true
-            christmasAttempts += 1
             // 等首页出现稳定后再弹，避免启动瞬间弹窗被吞；被吞重试时多等一会儿。
-            DispatchQueue.main.asyncAfter(deadline: .now() + (christmasAttempts == 1 ? 0.6 : 1.0)) {
+            // 尝试次数只在真正显示时计（见下）：排期后被 sheet/导航挡下不算被吞，
+            // 否则快速开关 sheet 三次就能把平安夜弹窗耗掉、本次启动不再弹。
+            DispatchQueue.main.asyncAfter(deadline: .now() + (christmasAttempts == 0 ? 0.6 : 1.0)) {
                 christmasScheduled = false
-                // 触发时复查全部闸门：延迟期间可能打开了 sheet 等，变了就重新排队。
-                guard startupNoticeAcknowledged, !showAbout, !showSettings,
+                // 触发时复查全部闸门：延迟期间可能打开了 sheet/进了详情，变了就重新排队。
+                guard launchPopupGateOpen,
                       !showChristmas, !christmasResolved else { advanceLaunchPopups(); return }
                 guard let year = christmasDueYear else {
                     christmasResolved = true
@@ -242,6 +346,7 @@ struct AppHubView: View {
                     return
                 }
                 christmasShownYear = year
+                christmasAttempts += 1
                 showChristmas = true
             }
             return
@@ -255,7 +360,7 @@ struct AppHubView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 announcementScheduled = false
                 // 触发时复查全部闸门与公告是否仍未读/未变，变了就重新排队判定。
-                guard startupNoticeAcknowledged, !showAbout, !showSettings,
+                guard launchPopupGateOpen,
                       christmasResolved, !showChristmas, !showAnnouncement,
                       let current = dueAnnouncement, current.hash == due.hash
                 else { advanceLaunchPopups(); return }
@@ -270,9 +375,9 @@ struct AppHubView: View {
         iconApplyScheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             iconApplyScheduled = false
-            guard startupNoticeAcknowledged, !showAbout, !showSettings,
+            guard launchPopupGateOpen,
                   christmasResolved, !showChristmas, !showAnnouncement,
-                  dueAnnouncement == nil else { advanceLaunchPopups(); return }
+                  hotRefreshFinished, dueAnnouncement == nil else { advanceLaunchPopups(); return }
             pendingIconApply = false
             ChristmasAppIcon.apply(ui: hot.ui)
         }
@@ -543,7 +648,7 @@ struct AppHubView: View {
                 }
                 if hot.config?.features?.showHotUpdate ?? true { HotUpdateSection() }
                 Section(GL("开源许可")) {
-                    Link(destination: URL(string: hot.config?.author?.repoURL ?? "https://github.com/xiaotong123520/blzs")!) { Text("玻璃助手 · 作者 \(hot.config?.author?.name ?? "Tong") · 微信 \(hot.config?.author?.wechat ?? "CintaLt")").foregroundStyle(.blue) }
+                    Link(destination: URL(string: hot.config?.author?.repoURL ?? "") ?? URL(string: "https://github.com/xiaotong123520/blzs") ?? URL(fileURLWithPath: "/")) { Text("玻璃助手 · 作者 \(hot.config?.author?.name ?? "Tong") · 微信 \(hot.config?.author?.wechat ?? "CintaLt")").foregroundStyle(.blue) }
                     Link(GL("WCDuoGlass · 上游项目"), destination: URL(string: "https://github.com/PIE-xu/WCDuoGlass")!)
                     Link(GL("WBDuoGlass · 作者 QQ1828848182"), destination: URL(string: "https://github.com/QQ1828848182/WBDuoGlass")!)
                     Link(GL("WQ Files · hotd0g 接入参考"), destination: URL(string: "https://github.com/kolbicz/WQFiles")!)

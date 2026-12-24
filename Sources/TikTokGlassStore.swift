@@ -67,7 +67,10 @@ private final class TikTokDatabase {
         return TikTokRecord(storageType: storageType, data: data)
     }
     func read(_ key: String = TikTokGlassStore.startupKey) throws -> Data {
-        try record(key).data!
+        guard let data = try record(key).data else {
+            throw tikTokError(GL("TikTok 配置记录 DATA 为空（\(key)），未修改。"))
+        }
+        return data
     }
     func update(_ data: Data, key: String = TikTokGlassStore.groupKey) throws {
         var statement: OpaquePointer?
@@ -230,14 +233,23 @@ struct TikTokGlassStore {
             let oldStartup = restoring ? saved?["startupBlob"] as? Data : nil
             let oldSettings = restoring ? saved?["settingsBlob"] as? Data : nil
             let newSettings = try TikTokCodec.patchBlob(settingsBlob, enabled: enabled, original: oldSettings)
-            let oldChunk = restoring ? try TikTokCodec.chunkObject(saved!["chunk"] as! Data) : nil
+            let oldChunk: [AnyHashable: Any]?
+            if restoring {
+                guard let chunkData = saved?["chunk"] as? Data else {
+                    throw tikTokError(GL("TikTok 原始辅助缓存备份格式异常，未修改。"))
+                }
+                oldChunk = try TikTokCodec.chunkObject(chunkData)
+            } else { oldChunk = nil }
             let newBlob = try blob.map { try TikTokCodec.patchBlob($0, enabled: enabled, original: oldBlob) }
             let newStartup = try TikTokCodec.patchBlob(startupBlob, enabled: enabled, original: oldStartup)
             var outputs = originals
             if mode == .indexed {
                 let patched = try TikTokCodec.patchConfiguration(chunk, enabled: enabled, original: oldChunk)
                 let newChunk = NSDictionary(dictionary: patched).isEqual(to: chunk) ? originals[0] : try TikTokCodec.encodeChunk(patched)
-                var sizes = metadata["sizes"] as! [String: Any]; sizes[Self.chunkName] = newChunk.count
+                guard var sizes = metadata["sizes"] as? [String: Any] else {
+                    throw tikTokError(GL("TikTok 辅助缓存元数据格式异常，未修改。"))
+                }
+                sizes[Self.chunkName] = newChunk.count
                 var newMetadata = metadata; newMetadata["sizes"] = sizes
                 let newMeta = NSDictionary(dictionary: newMetadata).isEqual(to: metadata) ? originals[1] : try TikTokCodec.encodeChunk(newMetadata)
                 outputs = [newChunk, newMeta]
@@ -252,8 +264,8 @@ struct TikTokGlassStore {
             let recordData = try PropertyListSerialization.data(fromPropertyList: record, format: .binary, options: 0)
             try save(recordData, to: transaction.appendingPathComponent("Before.plist"))
             if saved == nil { try save(recordData, to: base.appendingPathComponent("OriginalSettings.plist")) }
-            else if supplementBaseline {
-                let baselineData = try PropertyListSerialization.data(fromPropertyList: saved!, format: .binary, options: 0)
+            else if supplementBaseline, let saved {
+                let baselineData = try PropertyListSerialization.data(fromPropertyList: saved, format: .binary, options: 0)
                 let baselineURL = base.appendingPathComponent("OriginalSettings.plist")
                 try baselineData.write(to: baselineURL, options: .atomic)
                 guard try Data(contentsOf: baselineURL) == baselineData else { throw tikTokError(GL("TikTok 启动快照基线保存失败，未修改目标配置。")) }

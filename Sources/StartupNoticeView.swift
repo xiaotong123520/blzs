@@ -17,6 +17,10 @@ struct GlassNoticePopup: View {
     var confirmAccessibilityIdentifier = "glassNoticePopupConfirm"
     let onConfirm: () -> Void
     @State private var remainingSeconds: Int
+    /// 防重复确认：连点/VoiceOver 重复激活只触发一次 onConfirm，
+    /// 避免启动弹窗串行队列被推进两次。
+    @State private var hasConfirmed = false
+    @AccessibilityFocusState private var isTitleFocused: Bool
 
     init(systemImage: String, title: String, message: String, buttonTitle: String,
          countdownSeconds: Int = 0, messageScrollable: Bool = false,
@@ -27,19 +31,25 @@ struct GlassNoticePopup: View {
         self.title = title
         self.message = message
         self.buttonTitle = buttonTitle
-        self.countdownSeconds = countdownSeconds
+        // 钳制到 0...3600：负数会让按钮看似可点却永远确认不了（卡死），
+        // 超大值会让截止时间计算溢出。
+        let clampedCountdown = min(max(countdownSeconds, 0), 3600)
+        self.countdownSeconds = clampedCountdown
         self.messageScrollable = messageScrollable
         self.accessibilityIdentifier = accessibilityIdentifier
         self.confirmAccessibilityIdentifier = confirmAccessibilityIdentifier
         self.onConfirm = onConfirm
-        _remainingSeconds = State(initialValue: countdownSeconds)
+        _remainingSeconds = State(initialValue: clampedCountdown)
     }
 
     var body: some View {
+        GeometryReader { geo in
         ZStack {
             Color.black.opacity(0.35)
                 .ignoresSafeArea()
+                .accessibilityHidden(true)
 
+            ScrollView {
             VStack(spacing: 20) {
                 Image(systemName: systemImage)
                     .font(.system(size: 28, weight: .semibold))
@@ -50,26 +60,34 @@ struct GlassNoticePopup: View {
 
                 Text(title)
                     .font(.title2.bold())
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($isTitleFocused)
 
                 if messageScrollable {
                     ScrollView {
                         messageText
                     }
-                    .frame(maxHeight: 300)
+                    .frame(maxHeight: min(300, max(80, geo.size.height * 0.4)))
+                    .scrollIndicators(.visible)
                 } else {
                     messageText
                 }
 
                 Button {
-                    // 同时校验倒计时，避免提前触发确认动作。
-                    guard remainingSeconds == 0 else { return }
+                    // 同时校验倒计时与防重复，避免提前/重复触发确认动作。
+                    guard remainingSeconds == 0, !hasConfirmed else { return }
+                    hasConfirmed = true
                     onConfirm()
                 } label: {
                     Text(remainingSeconds > 0 ? GL("\(buttonTitle)（\(remainingSeconds) 秒）") : buttonTitle)
                         .font(.headline)
                         .monospacedDigit()
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(
                             GlassStyle.qqBlue.opacity(remainingSeconds > 0 ? 0.4 : 1),
@@ -77,7 +95,7 @@ struct GlassNoticePopup: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .disabled(remainingSeconds > 0)
+                .disabled(remainingSeconds > 0 || hasConfirmed)
                 .accessibilityIdentifier(confirmAccessibilityIdentifier)
             }
             .padding(26)
@@ -89,11 +107,20 @@ struct GlassNoticePopup: View {
             }
             .shadow(color: .black.opacity(0.18), radius: 28, y: 12)
             .padding(24)
+            .frame(maxWidth: .infinity, minHeight: geo.size.height)
             .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier(accessibilityIdentifier)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .task {
+        }
+        .task(id: countdownSeconds) {
+            isTitleFocused = true
             await countDown()
+        }
+        .onChange(of: [title, message]) { _, _ in
+            hasConfirmed = false
         }
     }
 
@@ -108,6 +135,7 @@ struct GlassNoticePopup: View {
 
     @MainActor
     private func countDown() async {
+        remainingSeconds = countdownSeconds
         guard countdownSeconds > 0 else { return }
         // 使用单调时钟和固定截止时间，避免系统时间调整与调度延迟影响倒计时限制。
         let clock = ContinuousClock()
@@ -121,6 +149,8 @@ struct GlassNoticePopup: View {
             guard !Task.isCancelled else { return }
             remainingSeconds = countdownSeconds - elapsedSeconds
         }
+        guard !Task.isCancelled else { return }
+        AccessibilityNotification.Announcement(buttonTitle).post()
     }
 }
 
