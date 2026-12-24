@@ -15,8 +15,12 @@ final class AppIconLoader: ObservableObject {
     func load() {
         guard !started, let bundleID, !bundleID.isEmpty else { return }
         started = true
-        if let cached = AppIconCache.shared.image(for: bundleID) { image = cached; return }
+        if HotUpdateStore.shared.iconURL(for: bundleID) == nil, let cached = AppIconCache.shared.image(for: bundleID) { image = cached; return }
+        if let cached = AppIconCache.shared.image(for: bundleID) { image = cached }
         Task {
+            // 热更新 config 的 iconURLs 优先（详情页图标可远程修复），失败再走 iTunes Lookup
+            if let u = HotUpdateStore.shared.iconURL(for: bundleID),
+               let img = await AppIconCache.shared.fetchDirect(urlString: u, cacheKey: bundleID) { image = img; return }
             if let img = await AppIconCache.shared.fetch(bundleID: bundleID) { image = img }
         }
     }
@@ -62,6 +66,18 @@ final class AppIconCache: @unchecked Sendable {
         }
     }
 
+    func fetchDirect(urlString: String, cacheKey: String) async -> UIImage? {
+        guard let url = URL(string: urlString),
+              let (data, resp) = try? await URLSession.shared.data(from: url),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let img = UIImage(data: data) else { return nil }
+        memory.setObject(img, forKey: cacheKey as NSString)
+        if let dir = diskDir, let file = diskURL(cacheKey) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
+        return img
+    }
     func fetch(bundleID: String) async -> UIImage? {
         if let img = image(for: bundleID) { return img }
         lock.lock()

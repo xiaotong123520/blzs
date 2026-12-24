@@ -1,6 +1,6 @@
 {
-  "version": 13,
-  "announcement": "热更新 v13：淘宝诊断核对——六个液态键写对了、写入成功，但淘宝系统底栏和 QQ 一样需要 iOS 27 才显示，iOS 26.2 写了也不会变，不是软件坏了。系统全局开关修法不变：签名时把玻璃助手 Bundle ID 改成签名标识 app.lion7543.sunset456 再签再装，用那一份开一次全局生效。",
+  "version": 14,
+  "announcement": "热更新 v14：修复详情页图标蓝色占位——淘宝等详情页图标改为在线拉真实图标，图标地址走热更新 config（iconURLs），以后换图标不用新包。QQ/淘宝系统底栏仍需 iOS 27，iOS 26.2 写了不变。全局开关签名 Bundle ID 改 app.lion7543.sunset456。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -258,5 +258,24 @@
       "effect"
     ],
     "extraKeys": []
+  },
+  "iconURLs": {
+    "com.tencent.mqq": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/69/2e/08/692e084a-10e3-e675-5614-53a848afa4ea/AppIcon-1-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    "tv.danmaku.bilianime": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/30/58/c2/3058c2ea-4962-90f6-fa61-c78e2f68d61b/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    "com.bilibili.inter": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/30/85/61308548-3ec4-2518-f0b0-ec5532aa11bb/appicon-inter-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    "com.zhiliaoapp.musically": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6f/68/66/6f686648-0461-6a4b-03dc-aefd10ff85e1/TikTok_AppIcon26-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "com.burbn.instagram": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/5d/98/51/5d98512a-c223-3a97-feee-5a77f92cf44a/Prod-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/512x512bb.jpg",
+    "com.facebook.Facebook": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e5/3b/aa/e53baaed-2cb9-2fea-c17c-44ae9755e437/Icon-Production-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    "com.facebook.Messenger": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ec/00/fa/ec00fab5-a1ae-922f-7274-e1256753dc83/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "com.tencent.xin": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f3/40/1f/f3401fb5-9ad1-23f8-4494-ab4cdf7931dc/AppIcon-0-0-1x_U007epad-0-1-0-0-sRGB-0-0-85-220.png/512x512bb.jpg",
+    "com.atebits.Tweetie2": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d3/48/49/d3484936-afa9-2221-710e-468a8ce83cc0/ProductionAppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+    "com.360buy.jdmobile": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/d2/f1/2f/d2f12f9e-49e3-6909-6fda-7daf39620866/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/512x512bb.jpg",
+    "com.sina.weibo": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/17/f5/9a/17f59acb-2fd8-7d06-aac6-a6cd62b4683b/WeiboAppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "com.taobao.taobao4iphone": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ad/3a/7e/ad3a7ee2-b3c3-b25a-d3fa-4e7a38bfacea/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/512x512bb.jpg",
+    "com.xingin.discover": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8b/ed/d6/8bedd67e-7aa5-1b70-74ef-248d0a9d8e44/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "com.tencent.ww": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/18/ae/3d/18ae3dd3-5808-fa4a-ccdf-1fac368b00f6/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    "com.dianping.dpscope": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/08/8a/d7/088ad7d7-4132-3fa9-f205-2f3f6fe592b5/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg",
+    "com.google.ios.youtube": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cf/ba/d3/cfbad38b-4063-8c53-7905-955799cb51fa/logo_youtube_2024_q4_color-0-0-1x_U007emarketing-0-0-0-7-0-0-0-85-220.png/512x512bb.jpg",
+    "com.netease.cloudmusic": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/16/5e/ec/165eecfd-abd0-e2dc-c234-a995c42d1bbc/appIconNew-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg"
   }
 }

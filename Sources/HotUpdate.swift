@@ -16,6 +16,8 @@ struct RemoteConfig: Codable {
     var author: AuthorConfig?
     var features: FeaturesConfig?
     var experiment: ExperimentConfig?
+    /// 图标热更新：Bundle ID -> 图标 URL，改 config 即可换详情页/首页图标，不用新包
+    var iconURLs: [String: String]?
     struct RemoteApp: Codable { var name: String; var bundleID: String }
     struct AppScheme: Codable {
         var name: String?
@@ -114,6 +116,7 @@ final class HotUpdateStore: ObservableObject {
     func moduleOverride(_ id: String) -> RemoteConfig.ModuleOverride? {
         config?.ui?.moduleOverrides?[id]
     }
+    func iconURL(for bundleID: String?) -> String? { guard let bundleID else { return nil }; return config?.iconURLs?[bundleID] }
     var excludeKeySubstrings: [String] { config?.experiment?.excludeKeySubstrings ?? [] }
     var extraProbeApps: [ProbeApp] {
         (config?.extraApps ?? []).filter { extra in
