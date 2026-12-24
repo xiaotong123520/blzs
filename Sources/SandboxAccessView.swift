@@ -67,6 +67,7 @@ final class SandboxAccessModel: ObservableObject {
     @Published var hotdogCarrier = false
     @Published var hotdogStatus = GL("尚未检测")
     @Published var hotdogIdentityProblem = ""
+    @Published var hotdogTestOK: Bool? = nil
     @Published var testing = false
     @Published var testMessage = ""
     @Published var testFailed = false
@@ -99,10 +100,14 @@ final class SandboxAccessModel: ObservableObject {
     }
 
     var carrierText: String {
-        if !hotdogIdentityProblem.isEmpty { return GL("签名不认，已停用（worse_query 照常）") }
+        // 载体书签就绪不等于 hotd0g 可用：签名不认/测试失败时绝不显示已就绪。
+        if !hotdogIdentityProblem.isEmpty { return GL("不可用：多开/签名不认（worse_query 照常）") }
+        if hotdogTestOK == false { return GL("不可用：测试失败") }
         if !hotdogAllowed { return GL("当前访问方式禁用了 hotd0g") }
-        return hotdogCarrier ? GL("已就绪") : GL("未找到，请在下方选择文件夹")
+        if hotdogTestOK == true { return GL("可用（测试通过）") }
+        return hotdogCarrier ? GL("载体已就绪（未测试）") : GL("未找到，请在下方选择文件夹")
     }
+    var carrierReady: Bool { hotdogTestOK == true && hotdogIdentityProblem.isEmpty }
 
     private func displayRoute(_ value: Int) -> String {
         switch value {
@@ -174,9 +179,14 @@ final class SandboxAccessModel: ObservableObject {
             SandboxTestSnapshot(GlassSandboxTestHotdog())
         }
         testFailed = !snapshot.ok
-        testMessage = snapshot.ok
-            ? GL("hotd0g 可用，已列出 \(snapshot.count) 个 App 容器。")
-            : GL("hotd0g 测试失败：\(snapshot.status.isEmpty ? hotdogStatus : snapshot.status)")
+        hotdogTestOK = snapshot.ok
+        if snapshot.ok {
+            testMessage = GL("hotd0g 可用，已列出 \(snapshot.count) 个 App 容器。")
+        } else if snapshot.status.contains("4097") || !hotdogIdentityProblem.isEmpty {
+            testMessage = GL("hotd0g 不可用：多开/签名不认，系统切断了连接（4097）。主包没坏；系统开关请用原包打开，其它功能走 worse_query 照常。也可以点下方选择“我的 iPhone”文件夹试书签路径，但签名对不上时书签也救不了。")
+        } else {
+            testMessage = GL("hotd0g 测试失败：\(snapshot.status.isEmpty ? hotdogStatus : snapshot.status)")
+        }
         await refresh()
         testing = false
     }
@@ -218,7 +228,7 @@ struct SandboxAccessSection: View {
                     .textSelection(.enabled)
             }
             LabeledContent("hotd0g", value: state.carrierText)
-                .foregroundStyle(state.hotdogIdentityProblem.isEmpty && state.hotdogAllowed && state.hotdogCarrier ? Color.green : Color.secondary)
+                .foregroundStyle(state.carrierReady ? Color.green : (state.hotdogIdentityProblem.isEmpty && state.hotdogTestOK != false ? Color.secondary : Color.orange))
             if !state.hotdogIdentityProblem.isEmpty {
                 Text(state.hotdogIdentityProblem)
                     .font(.footnote).foregroundStyle(.orange)
