@@ -8,7 +8,18 @@ struct RemoteConfig: Codable {
     var announcement: String?
     var experimentKeys: [String]?
     var extraApps: [RemoteApp]?
+    /// 按 Bundle ID 的远程方案：未实现液态的 App（如网易云）靠改 config 热更新，
+    /// 不用发新包。status: experimental=实验未保证 / verified=已验证；group: verified/experiment
+    var appSchemes: [String: AppScheme]?
     struct RemoteApp: Codable { var name: String; var bundleID: String }
+    struct AppScheme: Codable {
+        var name: String?
+        var status: String?
+        var group: String?
+        var category: String?
+        var note: String?
+        var keys: [String]?
+    }
 }
 
 final class HotUpdateStore: ObservableObject {
@@ -35,8 +46,19 @@ final class HotUpdateStore: ObservableObject {
             status = "已更新到远程配置 v\(cfg.version)"
         } catch { status = "热更新失败：\(error.localizedDescription)" }
     }
+    func scheme(for bundleID: String?) -> RemoteConfig.AppScheme? {
+        guard let bundleID else { return nil }
+        return config?.appSchemes?[bundleID]
+    }
+    /// 远程方案键 + 全局实验键（冲突键过滤在 ProbeStore 做）
+    func remoteKeys(for bundleID: String) -> [String] {
+        (config?.experimentKeys ?? []) + (scheme(for: bundleID)?.keys ?? [])
+    }
     var extraProbeApps: [ProbeApp] {
-        (config?.extraApps ?? []).map {
+        (config?.extraApps ?? []).filter { extra in
+            !ProbeCatalog.verifiedApps.contains { $0.bundleID == extra.bundleID }
+                && !ProbeCatalog.apps.contains { $0.bundleID == extra.bundleID }
+        }.map {
             ProbeApp(name: $0.name, bundleID: $0.bundleID, bundleIDSource: .publicList,
                      priority: .normal, scanHint: "远程热更新新增")
         }

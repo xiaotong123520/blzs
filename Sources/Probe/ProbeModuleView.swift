@@ -214,8 +214,14 @@ struct ProbeModuleView: View {
                 // 分组：已适配（已验证正式键）/ 实验适配（自写方案，全软件）
                 groupSection(title: GL("已适配"),
                              apps: filteredApps.filter { app in ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })
-                groupSection(title: GL("实验适配（自写方案）"),
-                             apps: filteredApps.filter { app in !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })
+                // 二级分组：实验适配内按分类再分
+                ForEach(ProbeCatalog.categoryOrder, id: \.self) { category in
+                    groupSection(title: GL("实验适配 · \(category)"),
+                                 apps: filteredApps.filter { app in
+                                     !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID }
+                                         && ProbeCatalog.category(of: app) == category
+                                 })
+                }
                 if filteredApps.isEmpty {
                     Text(GL("没有匹配的 App")).font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 18)
@@ -316,7 +322,7 @@ struct ProbeModuleView: View {
     }
 }
 
-private struct ProbeAppDetailView: View {
+struct ProbeAppDetailView: View {
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     let app: ProbeApp
     @ObservedObject var model: ProbeModuleModel
@@ -405,6 +411,14 @@ private struct ProbeAppDetailView: View {
             }
             Divider()
             Text(app.scanHint).font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
+            if let scheme = HotUpdateStore.shared.scheme(for: app.bundleID) {
+                Divider()
+                Label(GL("热更新方案\(scheme.status == "verified" ? "（已验证）" : "（实验，未保证生效）")"),
+                      systemImage: "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold))
+                if let note = scheme.note { Text(note).font(.footnote).foregroundStyle(.secondary).lineSpacing(4) }
+                Text(GL("方案键 \((scheme.keys ?? []).count) 个，改仓库 config.json 即可热更新，不用重装。"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if !app.canProbe {
                 Text(GL("该 App 的 Bundle ID 在调研中标注待核实，未填猜测值。核实（iTunes lookup 或真机容器枚举）并补入目录前，不扫描、不写入。"))
                     .font(.footnote).foregroundStyle(.orange).lineSpacing(4)

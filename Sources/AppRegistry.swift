@@ -2,6 +2,9 @@ import SwiftUI
 
 enum GlassModuleIconStyle: Equatable { case symbol, xBrand, asset(String) }
 
+/// 首页一级分组：已适配（已验证正式键）/ 系统 / 实验适配（二级分组进探测页）
+enum GlassModuleGroup { case verified, system, experiment }
+
 struct GlassAppModule: Identifiable {
     let id: String
     let title: String
@@ -10,6 +13,7 @@ struct GlassAppModule: Identifiable {
     let tint: Color
     let capabilities: [String]
     var iconStyle: GlassModuleIconStyle = .symbol
+    var group: GlassModuleGroup = .verified
     let makeDestination: @MainActor () -> AnyView
 }
 
@@ -104,13 +108,13 @@ final class AppRegistry: ObservableObject {
             GlassAppModule(id: "system.solarium", title: "系统 Solarium", subtitle: "全局强开系统液态玻璃门控",
                            symbol: "apple.logo", tint: Color(red: 0.35, green: 0.55, blue: 0.95),
                            capabilities: ["全局三键", "备份原值", "重启生效"],
-                           iconStyle: .symbol,
+                           iconStyle: .symbol, group: .system,
                            makeDestination: { AnyView(SolariumModuleView(model: solarium).tint(Color(red: 0.35, green: 0.55, blue: 0.95))) }),
             GlassAppModule(id: "probe.experiment-keys", title: "全部 App 实验",
-                           subtitle: "130 个 App 大卡片，强行写入适配所有软件",
+                           subtitle: "146 个 App 二级分组，强行写入适配所有软件",
                            symbol: "magnifyingglass", tint: ProbeModuleModel.tint,
-                           capabilities: ["强行写入", "只读扫描", "备份还原"],
-                           iconStyle: .symbol,
+                           capabilities: ["二级分组", "强行写入", "热更新方案"],
+                           iconStyle: .symbol, group: .experiment,
                            makeDestination: { AnyView(ProbeModuleView().tint(ProbeModuleModel.tint)) })
         ]
     }

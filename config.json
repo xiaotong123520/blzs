@@ -1,1 +1,35 @@
-{"version":1,"announcement":"玻璃助手热更新已开启：App列表与实验键可远程更新。","experimentKeys":[],"extraApps":[]}
+{
+  "version": 2,
+  "announcement": "玻璃助手 2.6.0：首页已适配/实验适配分组，实验二级分类；网易云未实现液态，方案走热更新。",
+  "experimentKeys": [],
+  "extraApps": [],
+  "appSchemes": {
+    "com.netease.cloudmusic": {
+      "name": "网易云音乐",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "音乐音频",
+      "note": "未实现液态：无公开已验证键。热更新实验方案，只写纯 liquid_glass/glass 命名键，排除 tabbar/redesign/solarium 冲突键，避免底部播放栏点不开；未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "liquid_glass_enabled",
+        "glass_effect_enabled",
+        "enable_glass_effect",
+        "duo_liquid_glass",
+        "foldable_liquid_glass",
+        "ios26_liquid_glass",
+        "ios27_liquid_glass",
+        "netease_liquid_glass",
+        "cloudmusic_liquid_glass",
+        "ncm_liquid_glass",
+        "music_liquid_glass",
+        "player_liquid_glass",
+        "mini_player_glass",
+        "floating_player_glass"
+      ]
+    }
+  }
+}

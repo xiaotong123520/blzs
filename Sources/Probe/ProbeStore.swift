@@ -946,8 +946,11 @@ struct ProbeStore {
     /// 只写纯 liquid_glass/glass/duo/foldable 命名键，避免玻璃底栏盖住
     /// 悬浮播放栏、底栏按钮点不开。没有公开代码的软件也用这套自写方案适配。
     static func experimentKeys(for bundle: String) -> [String] {
-        _ = bundle
-        return experimentCandidateKeys.filter { !isConflictKey($0) }
+        // 内置候选键 + 热更新 config 远程方案键（网易云等未实现液态靠改
+        // config.json 更新方案，不用发新包）；冲突键一律过滤、去重保序。
+        var seen = Set<String>()
+        return (experimentCandidateKeys + HotUpdateStore.shared.remoteKeys(for: bundle))
+            .filter { !isConflictKey($0) && seen.insert($0).inserted }
     }
 
     /// 定点修复底部播放栏点不开：只删冲突键，保留其它实验键，不做整文件还原。

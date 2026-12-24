@@ -5,6 +5,7 @@ struct AppHubView: View {
     @ObservedObject var registry: AppRegistry
     @State private var showAbout = false
     @State private var showSettings = false
+    @ObservedObject private var hot = HotUpdateStore.shared
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
@@ -15,18 +16,24 @@ struct AppHubView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     hero
+                    // 首页一级分组：已适配 / 系统 / 实验适配（点进二级分组）
+                    groupSection(title: GL("已适配"), subtitle: GL("已验证正式键"),
+                                 modules: registry.modules.filter { $0.group == .verified })
+                    groupSection(title: GL("系统"), subtitle: GL("全局开关"),
+                                 modules: registry.modules.filter { $0.group == .system })
                     VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text(GL("选择应用")).font(.title3.bold())
-                            Spacer()
-                            Text(GL("\(registry.modules.count) 个应用")).font(.caption).foregroundStyle(.secondary)
-                        }.padding(.horizontal, 4)
-                        ForEach(registry.modules) { module in
+                        sectionHeader(title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"),
+                                      count: ProbeCatalog.allApps.count)
+                        ForEach(registry.modules.filter { $0.group == .experiment }) { module in
+                            NavigationLink { module.makeDestination() } label: { moduleCard(module) }
+                                .buttonStyle(.plain)
+                        }
+                        if let netease = ProbeCatalog.apps.first(where: { $0.bundleID == "com.netease.cloudmusic" }) {
                             NavigationLink {
-                                module.makeDestination()
-                            } label: {
-                                moduleCard(module)
-                            }.buttonStyle(.plain)
+                                ProbeAppDetailView(app: netease, model: ProbeModuleModel())
+                                    .tint(ProbeModuleModel.tint)
+                            } label: { neteaseCard }
+                            .buttonStyle(.plain)
                         }
                     }
                     GlassCard {
@@ -54,6 +61,48 @@ struct AppHubView: View {
             }
             .sheet(isPresented: $showAbout) { aboutSheet }
             .sheet(isPresented: $showSettings) { LanguageSettingsView() }
+            .task { await hot.refresh() }
+        }
+    }
+
+
+    private func sectionHeader(title: String, subtitle: String, count: Int) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title3.bold())
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Text(GL("\(count) 个应用")).font(.caption).foregroundStyle(.secondary)
+        }.padding(.horizontal, 4)
+    }
+
+    private func groupSection(title: String, subtitle: String, modules: [GlassAppModule]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(title: title, subtitle: subtitle, count: modules.count)
+            ForEach(modules) { module in
+                NavigationLink { module.makeDestination() } label: { moduleCard(module) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var neteaseCard: some View {
+        GlassCard {
+            HStack(spacing: 14) {
+                RemoteAppIcon(bundleID: "com.netease.cloudmusic", placeholderSymbol: "music.note",
+                              tint: Color(red: 0.85, green: 0.10, blue: 0.15))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(GL("网易云音乐")).font(.system(size: 23, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    Text(hot.scheme(for: "com.netease.cloudmusic")?.note
+                         ?? GL("未实现液态，方案走热更新 config 更新"))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            GlassCapabilityBadges(capabilities: ["未实现液态", "热更新方案", "实验写入"],
+                                  tint: Color(red: 0.85, green: 0.10, blue: 0.15)).padding(.top, 3)
         }
     }
 

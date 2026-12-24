@@ -338,6 +338,27 @@ enum ProbeCatalog {
                  priority: .normal, scanHint: "通用关键词扫描（2.3.0 自写深度探测：字符串化 JSON 下钻 + MMKV/SQLite 原始字节只读扫描；无公开实证键）")
     ]
 
+    /// 二级分组分类（实验适配内再分）：热更新 config 可覆盖 category。
+    static func category(of app: ProbeApp) -> String {
+        if let c = HotUpdateStore.shared.scheme(for: app.bundleID)?.category, !c.isEmpty { return c }
+        let n = app.name
+        let table: [(String, [String])] = [
+            ("音乐音频", ["网易云","QQ音乐","酷狗","Spotify","喜马拉雅","得到"]),
+            ("视频直播", ["抖音","快手","腾讯视频","爱奇艺","优酷","芒果","Netflix","Twitch","虎牙","斗鱼","哔哩哔哩漫画","腾讯动漫"]),
+            ("社交聊天", ["Telegram","WhatsApp","Signal","Discord","Reddit","Snapchat","Threads","LinkedIn","Pinterest","微博国际","陌陌","探探","Soul","知乎","豆瓣","虎扑"]),
+            ("购物生活", ["拼多多","美团","饿了么","闲鱼","得物","唯品会","苏宁","天猫","亚马逊","eBay","盒马","叮咚","朴朴","永辉","大润发","山姆","宜家","迪卡侬","优衣库","转转","瑞幸","喜茶","蜜雪","肯德基","麦当劳"]),
+            ("出行地图", ["高德","百度地图","滴滴","携程","飞猪","去哪儿","Google Maps","Uber","Airbnb","Booking","马蜂窝","途牛","同程","华住","亚朵","智行","航旅","飞常准","哈啰","曹操","汽车之家","懂车帝"]),
+            ("办公工具", ["钉钉","飞书","腾讯会议","WPS","夸克","UC","百度","QQ浏览器","Chrome","Firefox","Edge","1Password","GitHub","Zoom","Notion","Slack","Teams","Outlook","Gmail","有道"]),
+            ("AI", ["ChatGPT","Claude","Gemini","DeepSeek"]),
+            ("阅读教育", ["微信读书","Kindle","Duolingo","作业帮","百词斩","番茄小说","七猫","起点","QQ阅读","掌阅"]),
+            ("求职房产", ["BOSS","脉脉","链家","贝壳","58同城","智联","猎聘"]),
+            ("健康运动", ["Keep","咕咚","薄荷","丁香","好大夫","平安好医生","京东健康"]),
+        ]
+        for (cat, keys) in table where keys.contains(where: { n.contains($0) }) { return cat }
+        return "其他"
+    }
+    static let categoryOrder = ["音乐音频","视频直播","社交聊天","购物生活","出行地图","办公工具","AI","阅读教育","求职房产","健康运动","其他"]
+
     static var probeableCount: Int { apps.filter(\.canProbe).count }
     static var unverifiedCount: Int { apps.filter { $0.bundleID == nil }.count }
 }
