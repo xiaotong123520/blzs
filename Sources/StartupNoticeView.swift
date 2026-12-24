@@ -3,7 +3,7 @@ import SwiftUI
 /// 首次进入「使用提示」弹窗的原始样式，抽成共用组件：
 /// 平安夜节日弹窗、热更新新公告弹窗都复用这一套（半透明遮罩 + 毛玻璃卡片 +
 /// 圆形图标 + 标题/正文 + 整宽蓝色按钮），不再用系统 alert。
-/// 只有启动须知带倒计时，其余弹窗 countdownSeconds = 0，按钮立即可点。
+/// 与首次弹窗一致带 10 秒倒计时：按钮显示秒数，倒计时完才可点。
 struct GlassNoticePopup: View {
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     let systemImage: String
