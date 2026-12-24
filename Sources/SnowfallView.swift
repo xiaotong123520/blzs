@@ -41,29 +41,57 @@ private struct SeededRNG {
     }
 }
 
-// 自行绘制的圣诞帽：红色帽身 + 白色帽檐 + 白色绒球，叠在图标右上角。
+// 自行绘制的圣诞帽：按头像右上红帽重做——大帽身、帽尖向右垂下、白球挂在帽尖，叠在图标右上角更探出。
 struct ChristmasHatView: View {
     var size: CGFloat = 30
     var body: some View {
         Canvas { ctx, s in
             let w = s.width, h = s.height
+            // 帽身：左下起，隆起成尖，再向右垂下（帽尖垂到右侧中部）
             var hat = Path()
-            hat.move(to: CGPoint(x: w * 0.08, y: h * 0.78))
-            hat.addQuadCurve(to: CGPoint(x: w * 0.86, y: h * 0.18),
-                             control: CGPoint(x: w * 0.30, y: h * 0.30))
-            hat.addQuadCurve(to: CGPoint(x: w * 0.92, y: h * 0.78),
-                             control: CGPoint(x: w * 0.78, y: h * 0.55))
+            hat.move(to: CGPoint(x: w * 0.06, y: h * 0.80))
+            hat.addCurve(to: CGPoint(x: w * 0.52, y: h * 0.06),
+                         control1: CGPoint(x: w * 0.14, y: h * 0.38),
+                         control2: CGPoint(x: w * 0.34, y: h * 0.12))
+            hat.addCurve(to: CGPoint(x: w * 0.94, y: h * 0.44),
+                         control1: CGPoint(x: w * 0.74, y: h * 0.04),
+                         control2: CGPoint(x: w * 0.98, y: h * 0.20))
+            hat.addCurve(to: CGPoint(x: w * 0.80, y: h * 0.80),
+                         control1: CGPoint(x: w * 0.86, y: h * 0.58),
+                         control2: CGPoint(x: w * 0.80, y: h * 0.68))
             hat.closeSubpath()
-            ctx.fill(hat, with: .color(Color(red: 0.85, green: 0.10, blue: 0.12)))
-            let brim = Path(roundedRect: CGRect(x: w * 0.02, y: h * 0.70, width: w * 0.96, height: h * 0.24),
-                            cornerRadius: h * 0.12)
-            ctx.fill(brim, with: .color(.white))
-            let pom = Path(ellipseIn: CGRect(x: w * 0.72, y: h * 0.02, width: w * 0.28, height: w * 0.28))
-            ctx.fill(pom, with: .color(.white))
+            ctx.fill(hat, with: .linearGradient(
+                Gradient(colors: [Color(red: 0.92, green: 0.16, blue: 0.18),
+                                  Color(red: 0.72, green: 0.06, blue: 0.10)]),
+                startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: w, y: h)))
+            // 垂尖折痕阴影
+            var fold = Path()
+            fold.move(to: CGPoint(x: w * 0.62, y: h * 0.16))
+            fold.addQuadCurve(to: CGPoint(x: w * 0.84, y: h * 0.62),
+                              control: CGPoint(x: w * 0.78, y: h * 0.34))
+            fold.addQuadCurve(to: CGPoint(x: w * 0.66, y: h * 0.30),
+                              control: CGPoint(x: w * 0.74, y: h * 0.46))
+            fold.closeSubpath()
+            ctx.fill(fold, with: .color(Color(red: 0.55, green: 0.04, blue: 0.07).opacity(0.35)))
+            // 白帽檐：略倾斜的厚绒边
+            var brimCtx = ctx
+            brimCtx.translateBy(x: w * 0.44, y: h * 0.82)
+            brimCtx.rotate(by: .degrees(-7))
+            let brim = Path(roundedRect: CGRect(x: -w * 0.46, y: -h * 0.13, width: w * 0.92, height: h * 0.26),
+                            cornerRadius: h * 0.13)
+            brimCtx.fill(brim, with: .color(.white))
+            brimCtx.stroke(brim, with: .color(.black.opacity(0.06)), lineWidth: 0.5)
+            // 白球：挂在垂下的帽尖上，更大、更靠右探出
+            let pomR = w * 0.17
+            let pom = Path(ellipseIn: CGRect(x: w * 0.94 - pomR, y: h * 0.46 - pomR,
+                                             width: pomR * 2, height: pomR * 2))
+            ctx.fill(pom, with: .radialGradient(
+                Gradient(colors: [.white, Color(red: 0.88, green: 0.90, blue: 0.94)]),
+                center: CGPoint(x: w * 0.88, y: h * 0.40), startRadius: 0, endRadius: pomR * 1.4))
         }
         .frame(width: size, height: size)
-        .rotationEffect(.degrees(-18))
-        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+        .rotationEffect(.degrees(-14))
+        .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
         .allowsHitTesting(false)
     }
 }

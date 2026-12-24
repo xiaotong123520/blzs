@@ -9,6 +9,8 @@ struct AppHubView: View {
     @ObservedObject private var hot = HotUpdateStore.shared
     @AppStorage("snowEnabled") private var snowEnabled = true
     @State private var showChristmas = false
+    @State private var christmasScheduled = false
+    private static let christmasShownKey = "christmasShownOnceV292"
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
@@ -42,8 +44,25 @@ struct AppHubView: View {
             .background(GlassBackground(tint: GlassStyle.qqBlue))
             .overlay { if snowEnabled && FestivalWindow.isActive(hot.ui) { SnowfallView() } }
             .alert(GL("平安夜快乐"), isPresented: $showChristmas) {
-                Button(GL("好")) {}
+                Button(GL("好")) {
+                    // 点掉才置已弹：弹窗没真正显示/没点掉前不消耗这一次
+                    UserDefaults.standard.set(true, forKey: Self.christmasShownKey)
+                }
             } message: { Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt")) }
+            .onAppear {
+                guard !christmasScheduled else { return }
+                christmasScheduled = true
+                let cal = Calendar.current; let now = Date()
+                let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
+                guard m == 12 && (d == 24 || d == 25),
+                      !UserDefaults.standard.bool(forKey: Self.christmasShownKey) else { return }
+                // 等首页出现稳定后再弹，避免启动瞬间 alert 被吞
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    if !UserDefaults.standard.bool(forKey: Self.christmasShownKey) {
+                        showChristmas = true
+                    }
+                }
+            }
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -67,12 +86,6 @@ struct AppHubView: View {
             .sheet(isPresented: $showAbout) { aboutSheet }
             .sheet(isPresented: $showSettings) { LanguageSettingsView() }
             .task {
-                let cal = Calendar.current; let now = Date()
-                let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
-                let key = "christmasShownOnce"
-                if m == 12 && (d == 24 || d == 25) && !UserDefaults.standard.bool(forKey: key) {
-                    UserDefaults.standard.set(true, forKey: key); showChristmas = true
-                }
                 AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
                 await hot.refresh()
             }

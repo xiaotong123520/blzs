@@ -28,6 +28,7 @@ struct XBrandMark: Shape {
 }
 
 struct XBrandIcon: View {
+    @AppStorage("snowEnabled") private var snowEnabled = true
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     var size: CGFloat = 62
     var body: some View {
@@ -38,6 +39,11 @@ struct XBrandIcon: View {
         .frame(width: size, height: size)
         .overlay(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
             .stroke(.white.opacity(0.12), lineWidth: 0.5))
+        .overlay(alignment: .topTrailing) {
+            if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) {
+                ChristmasHatView(size: size * 0.54).offset(x: size * 0.24, y: -size * 0.26)
+            }
+        }
         .accessibilityLabel("X")
     }
 }
