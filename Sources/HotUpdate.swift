@@ -11,7 +11,6 @@ struct RemoteConfig: Codable {
     struct RemoteApp: Codable { var name: String; var bundleID: String }
 }
 
-@MainActor
 final class HotUpdateStore: ObservableObject {
     static let shared = HotUpdateStore()
     @Published var config: RemoteConfig?
@@ -25,7 +24,7 @@ final class HotUpdateStore: ObservableObject {
         if let data = try? Data(contentsOf: cacheURL),
            let cfg = try? JSONDecoder().decode(RemoteConfig.self, from: data) { config = cfg }
     }
-    func refresh() async {
+    @MainActor func refresh() async {
         status = "检查中…"
         do {
             var req = URLRequest(url: url); req.cachePolicy = .reloadIgnoringLocalCacheData
