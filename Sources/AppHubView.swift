@@ -5,7 +5,7 @@ struct AppHubView: View {
     @ObservedObject var registry: AppRegistry
     @State private var showAbout = false
     @State private var showSettings = false
-    @State private var verifiedExpanded = false
+    @State private var expandedGroups: [String: Bool] = [:]
     @ObservedObject private var hot = HotUpdateStore.shared
 
     private var appVersion: String {
@@ -16,49 +16,42 @@ struct AppHubView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    hero
-                    // 首页一级分组：已适配（抽屉折叠）/ 系统 / 实验适配（点进二级分组）
-                    drawerSection(title: GL("已适配"), subtitle: GL("已验证正式键"),
-                                  modules: registry.modules.filter { $0.group == .verified },
-                                  expanded: $verifiedExpanded)
-                    groupSection(title: GL("系统"), subtitle: GL("全局开关"),
-                                 modules: registry.modules.filter { $0.group == .system })
-                    VStack(alignment: .leading, spacing: 14) {
-                        sectionHeader(title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"),
-                                      count: ProbeCatalog.allApps.count)
-                        ForEach(registry.modules.filter { $0.group == .experiment }) { module in
-                            NavigationLink { module.makeDestination() } label: { moduleCard(module) }
-                                .buttonStyle(.plain)
-                        }
-                        if let netease = ProbeCatalog.apps.first(where: { $0.bundleID == "com.netease.cloudmusic" }) {
-                            NavigationLink {
-                                ProbeAppDetailView(app: netease, model: ProbeModuleModel())
-                                    .tint(ProbeModuleModel.tint)
-                            } label: { neteaseCard }
-                            .buttonStyle(.plain)
-                        }
+                    if hot.ui?.showHero ?? true { hero }
+                    if hot.config?.features?.showAnnouncementOnHome ?? false,
+                       let a = hot.config?.announcement {
+                        GlassCard { Text(a).font(.footnote).foregroundStyle(.secondary) }
                     }
+                    // 全部配置化：分组顺序/标题/显隐/抽屉/默认展开都走热更新 config
+                    ForEach(orderedGroupConfigs, id: \.id) { cfg in
+                        if cfg.visible ?? true { renderGroup(cfg) }
+                    }
+                    if hot.ui?.showNotice ?? true {
                     GlassCard {
-                        Label(GL("操作前，先退出目标 App"), systemImage: "app.badge.checkmark")
+                        Label(hot.ui?.noticeTitle ?? GL("操作前，先退出目标 App"), systemImage: "app.badge.checkmark")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                        Text(GL("完成设置后，重新打开对应应用即可。每个应用的设置单独管理。"))
+                        Text(hot.ui?.noticeText ?? GL("完成设置后，重新打开对应应用即可。每个应用的设置单独管理。"))
                             .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                     }
-                    Text(GL("玻璃助手 \(appVersion) · 基于 WCDuoGlass"))
+                    }
+                    Text(hot.ui?.footerText ?? GL("玻璃助手 \(appVersion) · 基于 WCDuoGlass"))
                         .font(.system(size: 10)).foregroundStyle(.tertiary).padding(.bottom, 12)
                 }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
             }
             .background(GlassBackground(tint: GlassStyle.qqBlue))
-            .navigationTitle(GL("玻璃助手"))
+            .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
             .toolbar {
+                if hot.config?.features?.showSettings ?? true {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel(GL("设置"))
                         .accessibilityIdentifier("appSettingsButton")
                 }
+                }
+                if hot.config?.features?.showAbout ?? true {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAbout = true } label: { Image(systemName: "info.circle") }
                         .accessibilityLabel(GL("关于玻璃助手"))
+                }
                 }
             }
             .sheet(isPresented: $showAbout) { aboutSheet }
@@ -70,6 +63,95 @@ struct AppHubView: View {
         }
     }
 
+
+    // MARK: - 热更新配置驱动（分组/顺序/显隐/抽屉/精选/文案）
+    private var orderedGroupConfigs: [RemoteConfig.GroupConfig] {
+        let defaults: [RemoteConfig.GroupConfig] = [
+            .init(id: "verified", title: GL("已适配"), subtitle: GL("已验证正式键"), visible: true, drawer: true, defaultExpanded: false, order: 0),
+            .init(id: "system", title: GL("系统"), subtitle: GL("全局开关"), visible: true, drawer: false, defaultExpanded: true, order: 1),
+            .init(id: "experiment", title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"), visible: true, drawer: false, defaultExpanded: true, order: 2),
+        ]
+        var merged = defaults
+        for cfg in hot.ui?.groups ?? [] {
+            if let i = merged.firstIndex(where: { $0.id == cfg.id }) {
+                var m = merged[i]
+                if let v = cfg.title { m.title = v }
+                if let v = cfg.subtitle { m.subtitle = v }
+                if let v = cfg.visible { m.visible = v }
+                if let v = cfg.drawer { m.drawer = v }
+                if let v = cfg.defaultExpanded { m.defaultExpanded = v }
+                if let v = cfg.order { m.order = v }
+                merged[i] = m
+            } else { merged.append(cfg) }
+        }
+        return merged.sorted { ($0.order ?? 99) < ($1.order ?? 99) }
+    }
+    private func groupKind(_ id: String) -> GlassModuleGroup? {
+        switch id { case "verified": return .verified; case "system": return .system; case "experiment": return .experiment; default: return nil }
+    }
+    private func sortedModules(_ group: GlassModuleGroup) -> [GlassAppModule] {
+        let hidden = Set(hot.ui?.hiddenBundleIDs ?? [])
+        let pinned = hot.ui?.pinnedBundleIDs ?? []
+        let order = hot.ui?.moduleOrder ?? []
+        return registry.modules.filter { $0.group == group && !hidden.contains($0.id) && (hot.moduleOverride($0.id)?.visible ?? true) }
+            .enumerated().sorted { a, b in
+                let pa = pinned.firstIndex(of: a.element.id) ?? Int.max
+                let pb = pinned.firstIndex(of: b.element.id) ?? Int.max
+                if pa != pb { return pa < pb }
+                let oa = order.firstIndex(of: a.element.id) ?? Int.max
+                let ob = order.firstIndex(of: b.element.id) ?? Int.max
+                if oa != ob { return oa < ob }
+                return a.offset < b.offset
+            }.map(\.element)
+    }
+    @ViewBuilder private func renderGroup(_ cfg: RemoteConfig.GroupConfig) -> some View {
+        if let kind = groupKind(cfg.id) {
+            let modules = sortedModules(kind)
+            let count = cfg.id == "experiment" ? ProbeCatalog.allApps.count : modules.count
+            if cfg.drawer ?? false {
+                drawerSection(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", modules: modules,
+                              count: count, expanded: Binding(
+                                get: { expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false },
+                                set: { expandedGroups[cfg.id] = $0 }),
+                              extra: { if cfg.id == "experiment" { featuredCards } })
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionHeader(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", count: count)
+                    ForEach(modules) { module in
+                        NavigationLink { module.makeDestination() } label: { moduleCard(module) }.buttonStyle(.plain)
+                    }
+                    if cfg.id == "experiment" { featuredCards }
+                }
+            }
+        }
+    }
+    @ViewBuilder private var featuredCards: some View {
+        ForEach(hot.ui?.featuredBundleIDs ?? ["com.netease.cloudmusic"], id: \.self) { bid in
+            if let app = ProbeCatalog.apps.first(where: { $0.bundleID == bid }) {
+                NavigationLink {
+                    ProbeAppDetailView(app: app, model: ProbeModuleModel()).tint(ProbeModuleModel.tint)
+                } label: { featuredCard(app) }.buttonStyle(.plain)
+            }
+        }
+    }
+    private func featuredCard(_ app: ProbeApp) -> some View {
+        GlassCard {
+            HStack(spacing: 14) {
+                RemoteAppIcon(bundleID: app.bundleID ?? "", placeholderSymbol: "music.note",
+                              tint: Color(red: 0.85, green: 0.10, blue: 0.15))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(hot.scheme(for: app.bundleID)?.name ?? app.name)
+                        .font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text(hot.scheme(for: app.bundleID)?.note ?? GL("未实现液态，方案走热更新 config 更新"))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            GlassCapabilityBadges(capabilities: ["未实现液态", "热更新方案", "实验写入"],
+                                  tint: Color(red: 0.85, green: 0.10, blue: 0.15)).padding(.top, 3)
+        }
+    }
 
     private func sectionHeader(title: String, subtitle: String, count: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -91,8 +173,9 @@ struct AppHubView: View {
     }
 
     // 抽屉分组：点标题行折叠/展开，默认收起，展开后显示全部卡片
-    private func drawerSection(title: String, subtitle: String, modules: [GlassAppModule],
-                               expanded: Binding<Bool>) -> some View {
+    private func drawerSection<Extra: View>(title: String, subtitle: String, modules: [GlassAppModule],
+                               count: Int? = nil, expanded: Binding<Bool>,
+                               @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Button {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
@@ -103,7 +186,7 @@ struct AppHubView: View {
                     Text(title).font(.title3.bold()).foregroundStyle(.primary)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Text(GL("\(modules.count) 个应用")).font(.caption).foregroundStyle(.secondary)
+                    Text(GL("\(count ?? modules.count) 个应用")).font(.caption).foregroundStyle(.secondary)
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
@@ -123,28 +206,8 @@ struct AppHubView: View {
                         .buttonStyle(.plain)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                extra()
             }
-        }
-    }
-
-    private var neteaseCard: some View {
-        GlassCard {
-            HStack(spacing: 14) {
-                RemoteAppIcon(bundleID: "com.netease.cloudmusic", placeholderSymbol: "music.note",
-                              tint: Color(red: 0.85, green: 0.10, blue: 0.15))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(GL("网易云音乐")).font(.system(size: 23, weight: .bold, design: .rounded))
-                        .foregroundStyle(.primary)
-                    Text(hot.scheme(for: "com.netease.cloudmusic")?.note
-                         ?? GL("未实现液态，方案走热更新 config 更新"))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            GlassCapabilityBadges(capabilities: ["未实现液态", "热更新方案", "实验写入"],
-                                  tint: Color(red: 0.85, green: 0.10, blue: 0.15)).padding(.top, 3)
         }
     }
 
@@ -152,8 +215,8 @@ struct AppHubView: View {
         VStack(spacing: 16) {
             GlassModuleIcon(symbol: "square.stack.3d.up.fill", tint: GlassStyle.qqBlue)
             VStack(spacing: 8) {
-                Text(GL("多一点通透")).font(.system(size: 29, weight: .bold, design: .rounded))
-                Text(GL("为熟悉的应用，开启液态玻璃"))
+                Text(hot.ui?.heroTitle ?? GL("多一点通透")).font(.system(size: 29, weight: .bold, design: .rounded))
+                Text(hot.ui?.heroSubtitle ?? GL("为熟悉的应用，开启液态玻璃"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
@@ -187,13 +250,13 @@ struct AppHubView: View {
                 }
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(LocalizedStringKey(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
-                    Text(LocalizedStringKey(module.subtitle)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(hot.moduleOverride(module.id)?.title ?? GLText(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text(hot.moduleOverride(module.id)?.subtitle ?? GLText(module.subtitle)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            GlassCapabilityBadges(capabilities: module.capabilities, tint: module.tint)
+            GlassCapabilityBadges(capabilities: hot.moduleOverride(module.id)?.capabilities ?? module.capabilities, tint: module.tint)
                 .padding(.top, 3)
         }
         .accessibilityElement(children: .combine)
@@ -205,7 +268,7 @@ struct AppHubView: View {
             Form {
                 Section {
                     LabeledContent(GL("名称"), value: GL("玻璃助手"))
-                    LabeledContent(GL("作者"), value: "Tong · 微信 CintaLt")
+                    LabeledContent(GL("作者"), value: "\(hot.config?.author?.name ?? "Tong") · 微信 \(hot.config?.author?.wechat ?? "CintaLt")")
                     LabeledContent(GL("版本"), value: appVersion)
                     Text(GL("各应用的开关与备份分别管理。QQ 资源只在缺失时补齐。B 站国内版与国际版会自动读取配置状态，点击开关后才写入。"))
                         .font(.footnote).foregroundStyle(.secondary)
@@ -216,9 +279,9 @@ struct AppHubView: View {
                     Text(GL("hotd0g 不要求专用权限，但签名里的 application-identifier 应与实际 Bundle ID 一致；iOS 18 和 iOS 27 通常还需要一枚本地 FileProvider 书签，可在任一应用的“连接与签名设置”里选择“我的 iPhone”文件夹完成。"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                HotUpdateSection()
+                if hot.config?.features?.showHotUpdate ?? true { HotUpdateSection() }
                 Section(GL("开源许可")) {
-                    Link(destination: URL(string: "https://github.com/xiaotong123520/blzs")!) { Text("玻璃助手 · 作者 Tong · 微信 CintaLt").foregroundStyle(.blue) }
+                    Link(destination: URL(string: hot.config?.author?.repoURL ?? "https://github.com/xiaotong123520/blzs")!) { Text("玻璃助手 · 作者 \(hot.config?.author?.name ?? "Tong") · 微信 \(hot.config?.author?.wechat ?? "CintaLt")").foregroundStyle(.blue) }
                     Link(GL("WCDuoGlass · 上游项目"), destination: URL(string: "https://github.com/PIE-xu/WCDuoGlass")!)
                     Link(GL("WBDuoGlass · 作者 QQ1828848182"), destination: URL(string: "https://github.com/QQ1828848182/WBDuoGlass")!)
                     Link(GL("WQ Files · hotd0g 接入参考"), destination: URL(string: "https://github.com/kolbicz/WQFiles")!)

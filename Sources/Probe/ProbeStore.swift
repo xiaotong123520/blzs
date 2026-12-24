@@ -938,8 +938,13 @@ struct ProbeStore {
     static func isConflictKey(_ key: String) -> Bool {
         // 归一化后匹配，覆盖 tab_bar/tab-bar/adaptiveLayout/newUI 等变体
         let k = key.lowercased().filter { $0.isLetter || $0.isNumber }
-        return k.contains("tabbar") || k.contains("redesign") || k.contains("adaptivelayout")
-            || k.contains("newui") || k.contains("solarium") || k.contains("ignoresolarium")
+        if k.contains("tabbar") || k.contains("redesign") || k.contains("adaptivelayout")
+            || k.contains("newui") || k.contains("solarium") || k.contains("ignoresolarium") { return true }
+        // 热更新配置的额外排除子串（config experiment.excludeKeySubstrings）
+        return HotUpdateStore.shared.excludeKeySubstrings.contains {
+            let s = $0.lowercased().filter { $0.isLetter || $0.isNumber }
+            return !s.isEmpty && k.contains(s)
+        }
     }
     /// 实际写入的候选键（2.5.3 全软件方案）：所有 App 一律排除冲突键
     /// （tabbar/redesign/adaptive/new_ui/solarium/com.apple.SwiftUI.*），

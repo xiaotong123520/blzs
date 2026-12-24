@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "announcement": "玻璃助手 2.6.5：首页分组/二级分类、真实图标、清理缓存；官方适配推导方案热更新。",
+  "version": 4,
+  "announcement": "玻璃助手 2.7.0：全部热更新配置化，首页已适配抽屉分组；改 config 即可更新，不用重装。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -139,5 +139,65 @@
         "enable_home_liquid_glass"
       ]
     }
+  },
+  "ui": {
+    "appTitle": "玻璃助手",
+    "heroTitle": "多一点通透",
+    "heroSubtitle": "为熟悉的应用，开启液态玻璃",
+    "showHero": true,
+    "showNotice": true,
+    "noticeTitle": "操作前，先退出目标 App",
+    "noticeText": "完成设置后，重新打开对应应用即可。每个应用的设置单独管理。",
+    "groups": [
+      {
+        "id": "verified",
+        "title": "已适配",
+        "subtitle": "已验证正式键",
+        "visible": true,
+        "drawer": true,
+        "defaultExpanded": false,
+        "order": 0
+      },
+      {
+        "id": "system",
+        "title": "系统",
+        "subtitle": "全局开关",
+        "visible": true,
+        "drawer": false,
+        "defaultExpanded": true,
+        "order": 1
+      },
+      {
+        "id": "experiment",
+        "title": "实验适配",
+        "subtitle": "二级分组 · 热更新方案",
+        "visible": true,
+        "drawer": false,
+        "defaultExpanded": true,
+        "order": 2
+      }
+    ],
+    "featuredBundleIDs": [
+      "com.netease.cloudmusic"
+    ],
+    "hiddenBundleIDs": [],
+    "pinnedBundleIDs": [],
+    "moduleOrder": [],
+    "moduleOverrides": {}
+  },
+  "author": {
+    "name": "Tong",
+    "wechat": "CintaLt",
+    "repoURL": "https://github.com/xiaotong123520/blzs"
+  },
+  "features": {
+    "showSettings": true,
+    "showAbout": true,
+    "showHotUpdate": true,
+    "showAnnouncementOnHome": false
+  },
+  "experiment": {
+    "excludeKeySubstrings": [],
+    "extraKeys": []
   }
 }
