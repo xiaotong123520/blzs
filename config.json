@@ -1,6 +1,6 @@
 {
-  "version": 14,
-  "announcement": "热更新 v14：修复详情页图标蓝色占位——淘宝等详情页图标改为在线拉真实图标，图标地址走热更新 config（iconURLs），以后换图标不用新包。QQ/淘宝系统底栏仍需 iOS 27，iOS 26.2 写了不变。全局开关签名 Bundle ID 改 app.lion7543.sunset456。",
+  "version": 15,
+  "announcement": "平安夜快乐 🎄 热更新 v15：底部作者已加上。QQ/淘宝系统底栏仍需 iOS 27。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -182,7 +182,8 @@
     "pinnedBundleIDs": [],
     "moduleOrder": [],
     "moduleOverrides": {},
-    "showAnnouncementOnHome": true
+    "showAnnouncementOnHome": true,
+    "footerText": "玻璃助手 · 作者 Tong · 微信 CintaLt"
   },
   "author": {
     "name": "Tong",

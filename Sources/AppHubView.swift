@@ -7,6 +7,8 @@ struct AppHubView: View {
     @State private var showSettings = false
     @State private var expandedGroups: [String: Bool] = [:]
     @ObservedObject private var hot = HotUpdateStore.shared
+    @AppStorage("snowEnabled") private var snowEnabled = true
+    @State private var showChristmas = false
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
@@ -38,8 +40,16 @@ struct AppHubView: View {
                 }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
             }
             .background(GlassBackground(tint: GlassStyle.qqBlue))
+            .overlay { if snowEnabled { SnowfallView() } }
+            .alert(GL("平安夜快乐 🎄"), isPresented: $showChristmas) {
+                Button(GL("好")) {}
+            } message: { Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt")) }
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { snowEnabled.toggle() } label: { Image(systemName: snowEnabled ? "snowflake" : "snowflake.slash") }
+                        .accessibilityLabel(GL("下雪特效开关"))
+                }
                 if hot.config?.features?.showSettings ?? true {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -57,6 +67,12 @@ struct AppHubView: View {
             .sheet(isPresented: $showAbout) { aboutSheet }
             .sheet(isPresented: $showSettings) { LanguageSettingsView() }
             .task {
+                let cal = Calendar.current; let now = Date()
+                let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
+                let key = "christmasShown-\(cal.component(.year, from: now))-\(m)-\(d)"
+                if m == 12 && (d == 24 || d == 25) && !UserDefaults.standard.bool(forKey: key) {
+                    UserDefaults.standard.set(true, forKey: key); showChristmas = true
+                }
                 AppIconCache.shared.preload(bundleIDs: registry.modules.map(\.id) + ["com.netease.cloudmusic"])
                 await hot.refresh()
             }

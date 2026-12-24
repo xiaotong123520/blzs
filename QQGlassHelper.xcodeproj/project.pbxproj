@@ -734,7 +734,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ssdsl.qqglasshelper;
+				PRODUCT_BUNDLE_IDENTIFIER = app.lion7543.sunset456;
 				PRODUCT_NAME = QQGlassHelper;
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
@@ -763,7 +763,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ssdsl.qqglasshelper;
+				PRODUCT_BUNDLE_IDENTIFIER = app.lion7543.sunset456;
 				PRODUCT_NAME = QQGlassHelper;
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;

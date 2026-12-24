@@ -30,6 +30,6 @@ with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9
 with zipfile.ZipFile(output) as archive:
     assert archive.testzip() is None
     info=plistlib.loads(archive.read('Payload/QQGlassHelper.app/Info.plist'))
-    assert info['CFBundleIdentifier']=='com.ssdsl.qqglasshelper'
+    assert info['CFBundleIdentifier']=='app.lion7543.sunset456'
 print(output)
 PY

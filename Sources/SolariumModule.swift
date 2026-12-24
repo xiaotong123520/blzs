@@ -106,7 +106,7 @@ enum SolariumStore {
         let isClone = env["isClone"] as? Bool ?? false
         var text = GL("系统 Solarium 开不了：已逐条试过 Preferences 目录、父目录和全局偏好文件本身的授权（worse_query 与 hotd0g），全部拿不到权限。它要写系统偏好目录，这个目录不在 App 容器里，worse_query 给不了 token 是正常的，其它 App 功能不受影响。")
         if isClone {
-            text += GL("\n这是多开副本：多开改了 Bundle ID，hotd0g 被系统切断是系统层限制，主包没坏。要装一份 Bundle ID 与签名标识一致的玻璃助手来开：签名工具里把 Bundle ID 改成签名标识（见本页“签名对齐”），或换与 com.ssdsl.qqglasshelper 匹配的描述文件重签；开一次全局生效。原包若签名标识也不是 com.ssdsl.qqglasshelper，同样开不了。")
+            text += GL("\n这是多开副本：多开改了 Bundle ID，hotd0g 被系统切断是系统层限制，主包没坏。要装一份 Bundle ID 与签名标识一致的玻璃助手来开：签名工具里把 Bundle ID 改成签名标识（见本页“签名对齐”），或换与 app.lion7543.sunset456 匹配的描述文件重签；开一次全局生效。原包若签名标识也不是 app.lion7543.sunset456，同样开不了。")
         }
         if !identity.isEmpty {
             text += "\n" + identity
@@ -265,7 +265,7 @@ struct SolariumModuleView: View {
                 LabeledContent(GL("当前安装 ID"), value: installed)
                 LabeledContent(GL("签名标识"), value: signing.isEmpty ? GL("无") : signing)
                 if !signing.isEmpty && signing != installed {
-                    Text(GL("两个 ID 对不上，系统就切断 hotd0g，系统开关开不了。修法二选一：\n1）签名/多开工具里把玻璃助手的 Bundle ID 改成上面的“签名标识”再签、再装（会变成一个新 App，旧备份先导出；App Groups 保持原样）；\n2）换一张与 com.ssdsl.qqglasshelper 匹配的描述文件重签原包。\n装好后打开那一份开系统开关，开一次全局生效，这一份不用再开。选“我的 iPhone”文件夹的书签救不了 ID 对不上。"))
+                    Text(GL("两个 ID 对不上，系统就切断 hotd0g，系统开关开不了。修法二选一：\n1）签名/多开工具里把玻璃助手的 Bundle ID 改成上面的“签名标识”再签、再装（会变成一个新 App，旧备份先导出；App Groups 保持原样）；\n2）换一张与 app.lion7543.sunset456 匹配的描述文件重签原包。\n装好后打开那一份开系统开关，开一次全局生效，这一份不用再开。选“我的 iPhone”文件夹的书签救不了 ID 对不上。"))
                         .font(.footnote).foregroundStyle(.orange)
                     Button(GL("复制签名标识")) {
                         UIPasteboard.general.string = signing
