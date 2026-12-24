@@ -262,15 +262,8 @@ struct GlassCard<Content: View>: View {
         // iOS 26 原生 Liquid Glass；低版本回退毛玻璃材质，保证可编译可运行。
         // 通用卡片内含开关/按钮，用 .regular 不加 interactive，避免拦截内部触摸；
         // interactive 版见 NeteaseStyleGlassCard 预览卡。
-        if #available(iOS 26.0, *) {
-            card.glassEffect(.regular, in: .rect(cornerRadius: 25))
-                .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)
-        } else {
-            card.background(Color(.secondarySystemGroupedBackground).opacity(0.94),
-                            in: RoundedRectangle(cornerRadius: 25))
-                .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.25), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)
-        }
+        card.neteaseGlass(cornerRadius: 25)
+            .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)
     }
 }
 
@@ -283,17 +276,13 @@ struct NeteaseStyleGlassCard: View {
     @State private var track = 1
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
-            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).font(.headline).foregroundStyle(.white)
+            Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.72))
             Text(GL("液态玻璃预览 · 第 \(track) 首\(playing ? " · 播放中" : "")"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.white.opacity(0.6))
             controls
         }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
-        } else {
-            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
-        }
+        content.neteaseDarkGlass(cornerRadius: 20)
     }
     @ViewBuilder private var controls: some View {
         if #available(iOS 26.0, *) {

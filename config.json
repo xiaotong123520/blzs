@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "announcement": "玻璃助手 2.7.1：原生 Liquid Glass 卡片与玻璃按钮组；全部热更新配置化，首页已适配抽屉分组。",
+  "version": 6,
+  "announcement": "玻璃助手 2.7.2：neteaseGlass 修饰器与深色通透样式；全部热更新配置化，首页已适配抽屉分组。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
