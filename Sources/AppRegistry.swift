@@ -33,6 +33,7 @@ final class AppRegistry: ObservableObject {
         let weCom = WeComAppModel()
         let dianping = DianpingAppModel()
         let youTube = YouTubeAppModel()
+        let solarium = SolariumAppModel()
         modules = [
             GlassAppModule(id: "com.tencent.mqq", title: "QQ", subtitle: "熟悉的聊天，轻盈的新样式",
                            symbol: "bubble.left.and.bubble.right.fill", tint: GlassStyle.qqBlue,
@@ -100,6 +101,11 @@ final class AppRegistry: ObservableObject {
                            symbol: "play.rectangle.fill", tint: Color(red: 1, green: 0.05, blue: 0.05),
                            capabilities: ["冷配置实验标志", "clear 风格"],
                            makeDestination: { AnyView(YouTubeModuleView(model: youTube).tint(Color(red: 1, green: 0.05, blue: 0.05))) }),
+            GlassAppModule(id: "system.solarium", title: "系统 Solarium", subtitle: "全局强开系统液态玻璃门控",
+                           symbol: "apple.logo", tint: Color(red: 0.35, green: 0.55, blue: 0.95),
+                           capabilities: ["全局三键", "备份原值", "重启生效"],
+                           iconStyle: .symbol,
+                           makeDestination: { AnyView(SolariumModuleView(model: solarium).tint(Color(red: 0.35, green: 0.55, blue: 0.95))) }),
             GlassAppModule(id: "probe.experiment-keys", title: "实验键探测",
                            subtitle: "无公开已验证键，命中才写",
                            symbol: "magnifyingglass", tint: ProbeModuleModel.tint,

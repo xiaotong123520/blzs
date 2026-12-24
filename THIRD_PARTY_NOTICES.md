@@ -15,3 +15,8 @@
 `UpstreamManifest.json` 记录已知上游版本、原始文件摘要和本工程文件摘要。修改后的源文件继续保留上游声明，完整源码及构建脚本一并提供。
 
 - zhosix/LiquidGlassHelper（https://github.com/zhosix/LiquidGlassHelper，GPL-3.0）：微博反向键 `feature_use_liquidGlass_tab_disable` 的来源参考。
+
+## Facet / Samae (Solarium keys reference)
+- huami1314/Facet and Mikasa-san/Samae, both GPL-3.0. The three system Solarium
+  preference keys were cross-checked against both projects (see search-github.md);
+  the module in Sources/SolariumModule.swift is an original implementation by Tong.

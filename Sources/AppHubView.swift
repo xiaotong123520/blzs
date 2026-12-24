@@ -127,6 +127,7 @@ struct AppHubView: View {
                     Link(GL("hotd0g · 作者 Simon Münch (lostfnm)"), destination: URL(string: "https://github.com/lostfnm/hotd0g")!)
                     Link(GL("GlassForSlabs · 小红书/企业微信/大众点评/YouTube 移植来源"), destination: URL(string: "https://github.com/VincentGan260/GlassForSlabs")!)
                     Link(GL("LiquidGlassHelper · 微博反向键参考"), destination: URL(string: "https://github.com/zhosix/LiquidGlassHelper")!)
+                    Link(GL("Facet / Samae · 系统 Solarium 三键出处"), destination: URL(string: "https://github.com/huami1314/Facet")!)
                     Text(GL("GPL-3.0-or-later。微博实验键来自作者 QQ1828848182 的 WBDuoGlass 仓库。worse_query 原样保留；hotd0g 接入适配自 WQ Files。源代码与本版 IPA 一同提供。"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
