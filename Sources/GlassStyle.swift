@@ -21,6 +21,7 @@ struct GlassBackground: View {
 }
 
 struct GlassModuleIcon: View {
+    @AppStorage("snowEnabled") private var snowEnabled = true
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     let symbol: String
     let tint: Color
@@ -32,6 +33,7 @@ struct GlassModuleIcon: View {
                 .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.7), lineWidth: 1))
                 .shadow(color: tint.opacity(0.12), radius: 18, y: 8)
             Image(systemName: symbol).font(.system(size: 35, weight: .medium)).foregroundStyle(tint.gradient)
+            if snowEnabled { ChristmasHatView(size: 44).offset(x: 34, y: -34) }
         }.accessibilityHidden(true)
     }
 }

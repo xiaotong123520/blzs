@@ -133,6 +133,7 @@ struct RemoteAppIcon: View {
     var tint: Color = .secondary
     var fallbackAsset: String? = nil
     @StateObject private var loader: AppIconLoader
+    @AppStorage("snowEnabled") private var snowEnabled = true
 
     init(bundleID: String?, size: CGFloat = 62,
          placeholderSymbol: String = "app.fill", tint: Color = .secondary,
@@ -163,6 +164,9 @@ struct RemoteAppIcon: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if snowEnabled { ChristmasHatView(size: size * 0.52).offset(x: size * 0.14, y: -size * 0.16) }
+        }
         .accessibilityHidden(true)
         .onAppear { loader.load() }
     }
