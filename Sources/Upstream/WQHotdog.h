@@ -70,6 +70,11 @@ BOOL wq_hotdog_service_refused(void);
 // app not registered yet): the reason, for the user. nil otherwise.
 NSString *wq_hotdog_identity_problem(void);
 
+// 签名里 application-identifier 的后缀（siriactionsd 认的 Bundle ID），
+// 与安装 Bundle ID 一致 hotd0g 才连得上；无则 nil。供界面做对齐指引。
+NSString * _Nullable wq_hotdog_signing_bundle_id(void);
+NSString * _Nullable wq_hotdog_application_identifier(void);
+
 // The folder's children as full paths (like wq_enumerate), listed after
 // hotd0g granted the folder (nil when hotd0g can't reach it). This is what
 // replaces the multi-hour inode scan on iOS 18: the container parents become

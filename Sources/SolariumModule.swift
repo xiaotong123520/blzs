@@ -1,6 +1,8 @@
 import Foundation
 import SwiftUI
 import Combine
+import UIKit
+import Darwin
 
 // 系统级 Solarium 强开（2.3.0 新增，自写实现）。
 // 三键出处：huami1314/Facet（GPL-3.0）LiquidGlassTool.swift 与
@@ -39,8 +41,43 @@ enum SolariumStore {
         "/private/var/mobile/Library/Preferences/.GlobalPreferences.plist",
         "/private/var/mobile"
     ]
+    // 导入 token 路径（保多开）：签名正确的一份/helper 先激活 Library
+    // read-write sandbox token，粘贴到本页后这里消费。token 可跨 App 消费，
+    // 消费方 Bundle ID 不必与签发方一致（blobswap/Facet 同机制，自写实现）。
+    static var importedToken: String {
+        get { UserDefaults.standard.string(forKey: "solariumImportedToken") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "solariumImportedToken") }
+    }
+    private static func consumeImportedToken() -> Int64 {
+        let token = importedToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty,
+              let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "sandbox_extension_consume") else { return -1 }
+        typealias ConsumeFn = @convention(c) (UnsafePointer<CChar>) -> Int64
+        let consume = unsafeBitCast(sym, to: ConsumeFn.self)
+        return token.withCString { consume($0) }
+    }
+    private static func releaseToken(_ handle: Int64) {
+        guard handle >= 0,
+              let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "sandbox_extension_release") else { return }
+        typealias ReleaseFn = @convention(c) (Int64) -> Int32
+        _ = unsafeBitCast(sym, to: ReleaseFn.self)(handle)
+    }
+
     private static func withAccess<T>(_ operation: () throws -> T) throws -> T {
         var attempts: [String] = []
+        let imported = consumeImportedToken()
+        if imported >= 0 {
+            let readable = (try? Data(contentsOf: URL(fileURLWithPath: plistPath))) != nil
+            if readable {
+                GlassSandboxRecordDiagnostic(GL("Solarium 授权成功：导入 token"))
+                defer { releaseToken(imported) }
+                return try operation()
+            }
+            attempts.append(GL("导入 token：消费成功但读不到全局偏好文件（token 可能不覆盖 Library/Preferences 或已过期）"))
+            releaseToken(imported)
+        } else if !importedToken.isEmpty {
+            attempts.append(GL("导入 token：消费失败（token 无效或已过期，请重新激活一份）"))
+        }
         for candidate in grantCandidates {
             var method: NSString?
             let handle = WCGrantAccess(candidate, &method)
@@ -69,7 +106,7 @@ enum SolariumStore {
         let isClone = env["isClone"] as? Bool ?? false
         var text = GL("系统 Solarium 开不了：已逐条试过 Preferences 目录、父目录和全局偏好文件本身的授权（worse_query 与 hotd0g），全部拿不到权限。它要写系统偏好目录，这个目录不在 App 容器里，worse_query 给不了 token 是正常的，其它 App 功能不受影响。")
         if isClone {
-            text += GL("\n这是多开副本：多开改了 Bundle ID，hotd0g 被系统切断是系统层限制，主包没坏。请用原包（com.ssdsl.qqglasshelper）打开系统 Solarium 开关，开一次全局生效，多开副本里不用再开。")
+            text += GL("\n这是多开副本：多开改了 Bundle ID，hotd0g 被系统切断是系统层限制，主包没坏。要装一份 Bundle ID 与签名标识一致的玻璃助手来开：签名工具里把 Bundle ID 改成签名标识（见本页“签名对齐”），或换与 com.ssdsl.qqglasshelper 匹配的描述文件重签；开一次全局生效。原包若签名标识也不是 com.ssdsl.qqglasshelper，同样开不了。")
         }
         if !identity.isEmpty {
             text += "\n" + identity
@@ -97,9 +134,31 @@ enum SolariumStore {
         }
     }
 
+    // 替代路径：CFPreferences 全局域。沙盒 App 写 kCFPreferencesAnyApplication
+    // 通常被 cfprefsd 拦下或落到自己容器，但值得实测：写后用同一 API 回读，
+    // 三键全对才算成功，失败记日志后继续走授权路径，不假报成功。
+    private static func cfGlobalValue(_ key: String) -> Bool? {
+        let value = CFPreferencesCopyValue(key as CFString, kCFPreferencesAnyApplication,
+                                           kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        return (value as? NSNumber)?.boolValue
+    }
+    private static func tryCFPreferences(enabled: Bool) -> Bool {
+        for key in keys {
+            CFPreferencesSetValue(key as CFString, enabled ? kCFBooleanTrue : nil,
+                                  kCFPreferencesAnyApplication,
+                                  kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        }
+        let synced = CFPreferencesSynchronize(kCFPreferencesAnyApplication,
+                                              kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let ok = keys.allSatisfy { cfGlobalValue($0) == (enabled ? true : nil) }
+        GlassSandboxRecordDiagnostic(GL("Solarium CFPreferences 全局域尝试：同步 \(synced)，回读 \(ok ? "一致" : "不一致")"))
+        return ok
+    }
+
     /// 当前三键状态：全部 true 才算已开启。
     static func inspect() throws -> Bool {
-        try withAccess {
+        if keys.allSatisfy({ cfGlobalValue($0) == true }) { return true }
+        return try withAccess {
             let plist = try readPlist()
             return keys.allSatisfy { (plist[$0] as? Bool) == true }
         }
@@ -108,7 +167,12 @@ enum SolariumStore {
     static var canRestore: Bool { FileManager.default.fileExists(atPath: backupURL.path) }
 
     static func setEnabled(_ enabled: Bool) throws -> String {
-        try withAccess {
+        if tryCFPreferences(enabled: enabled) {
+            return enabled
+                ? GL("已通过 CFPreferences 全局域写入 Solarium 强开三键。重启或注销后生效；只对系统标准组件有效。")
+                : GL("已通过 CFPreferences 全局域关闭 Solarium 强开。重启或注销后生效。")
+        }
+        return try withAccess {
             var plist = try readPlist()
             if enabled {
                 // 首次开启前备份三键原值（不存在记 NSNull），已有备份不覆盖。
@@ -175,6 +239,7 @@ final class SolariumAppModel: ObservableObject {
 
 struct SolariumModuleView: View {
     @ObservedObject var model: SolariumAppModel
+    @State private var tokenText = SolariumStore.importedToken
 
     var body: some View {
         Form {
@@ -187,11 +252,42 @@ struct SolariumModuleView: View {
                 Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。此功能只能靠 hotd0g（worse_query 给不了系统目录权限）；hotd0g 签名不认时需重签保持原 Bundle ID 与原 App Groups。"))
                     .font(.footnote).foregroundStyle(.secondary)
                 if (GlassSandboxEnvironment()["isClone"] as? Bool) == true {
-                    Text(GL("当前是多开副本：系统开关请用原包打开，开一次全局生效；多开里 hotd0g 被系统切断属正常，主包没坏。"))
+                    Text(GL("当前是多开副本：系统开关要用 Bundle ID 与签名标识一致的那一份打开，开一次全局生效；多开里 hotd0g 被系统切断属正常，主包没坏。"))
                         .font(.footnote).foregroundStyle(.orange)
                 }
                 Text(GL("三键出处：huami1314/Facet 与 Mikasa-san/Samae（均为 GPL-3.0）逐键一致；本模块为自写实现，未真机验证。开启前自动备份原值，关闭即还原。"))
                     .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section(GL("签名对齐（多开开不了看这里）")) {
+                let env = GlassSandboxEnvironment()
+                let installed = env["bundleID"] as? String ?? ""
+                let signing = env["signingBundleID"] as? String ?? ""
+                LabeledContent(GL("当前安装 ID"), value: installed)
+                LabeledContent(GL("签名标识"), value: signing.isEmpty ? GL("无") : signing)
+                if !signing.isEmpty && signing != installed {
+                    Text(GL("两个 ID 对不上，系统就切断 hotd0g，系统开关开不了。修法二选一：\n1）签名/多开工具里把玻璃助手的 Bundle ID 改成上面的“签名标识”再签、再装（会变成一个新 App，旧备份先导出；App Groups 保持原样）；\n2）换一张与 com.ssdsl.qqglasshelper 匹配的描述文件重签原包。\n装好后打开那一份开系统开关，开一次全局生效，这一份不用再开。选“我的 iPhone”文件夹的书签救不了 ID 对不上。"))
+                        .font(.footnote).foregroundStyle(.orange)
+                    Button(GL("复制签名标识")) {
+                        UIPasteboard.general.string = signing
+                    }
+                } else if !signing.isEmpty {
+                    Text(GL("两个 ID 一致，hotd0g 身份没问题；若仍失败，去“连接与签名设置”选一次“我的 iPhone”文件夹做载体，再重试。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Section(GL("导入 token（多开保活）")) {
+                Text(GL("另一份签名正确的玻璃助手/helper 激活 Library token 后，把 token 粘贴到这里保存，本份即可开系统开关，不必改 ID。token 只存在本机。"))
+                    .font(.footnote).foregroundStyle(.secondary)
+                TextField(GL("粘贴 token"), text: $tokenText, axis: .vertical)
+                    .font(.footnote).autocorrectionDisabled()
+                HStack {
+                    Button(GL("保存 token")) { SolariumStore.importedToken = tokenText }
+                    Spacer()
+                    Button(GL("清除"), role: .destructive) {
+                        tokenText = ""
+                        SolariumStore.importedToken = ""
+                    }
+                }
             }
             if !model.message.isEmpty {
                 Section { Text(model.message).font(.footnote) }

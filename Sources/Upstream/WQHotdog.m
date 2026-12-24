@@ -1023,7 +1023,7 @@ static NSString *wq_hd_identity_check(void)
         BOOL clone = [installed hasPrefix:@"com.ssdsl.qqglasshelper"] &&
                      ![installed isEqualToString:@"com.ssdsl.qqglasshelper"];
         if (clone)
-            return [NSString stringWithFormat:GLText(@"这是多开副本（安装 ID %@），签名标识为“%@”，两者对不上，Siri 快捷指令服务切断了 hotd0g——这是多开改 ID 的系统层限制，主包没坏。hotd0g 已标记不可用、本次运行不再重试；worse_query 照常，其它功能不受影响。系统 Solarium 这类只能靠 hotd0g 的开关，请用原包（com.ssdsl.qqglasshelper）打开。"), installed, seen];
+            return [NSString stringWithFormat:GLText(@"这是多开副本（安装 ID %@），签名标识为“%@”，两者对不上，Siri 快捷指令服务切断了 hotd0g——这是多开改 ID 的系统层限制，主包没坏。hotd0g 已标记不可用、本次运行不再重试；worse_query 照常，其它功能不受影响。系统 Solarium 这类只能靠 hotd0g 的开关，要用 Bundle ID 与签名标识一致的那一份打开（把副本 Bundle ID 改成签名标识、或换匹配的描述文件重签；原包若签名标识也不是 com.ssdsl.qqglasshelper，同样开不了）。"), installed, seen];
         return [NSString stringWithFormat:GLText(@"Siri 快捷指令服务只响应已安装的 App。签名把玻璃助手标识为“%@”，但实际安装为“%@”。请重新签名并保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID；让应用标识与 Bundle ID 一致（iOS 会将其视为新 App，请先导出备份）。hotd0g 已标记不可用，本次运行不再重试；worse_query 可用时其它功能不受影响。"), seen, installed];
     }
     if (!appID.length)
@@ -1588,6 +1588,30 @@ NSString *wq_hotdog_identity_problem(void)
     return problem;
 }
 
+// 读签名 application-identifier 原值与后缀。siriactionsd 按后缀找
+// LaunchServices 记录，后缀 != 安装 Bundle ID 就切断（4097）。多开副本
+// 把 Bundle ID 改成这个后缀、或换与原 ID 匹配的描述文件重签，才能对齐。
+NSString *wq_hotdog_application_identifier(void)
+{
+    WQHDTaskRef task = SecTaskCreateFromSelf(kCFAllocatorDefault);
+    if (!task) return nil;
+    CFTypeRef value = SecTaskCopyValueForEntitlement(task, CFSTR("application-identifier"), NULL);
+    CFRelease(task);
+    if (value && CFGetTypeID(value) == CFStringGetTypeID()) return CFBridgingRelease(value);
+    if (value) CFRelease(value);
+    return nil;
+}
+
+NSString *wq_hotdog_signing_bundle_id(void)
+{
+    NSString *appID = wq_hotdog_application_identifier();
+    if (!appID.length) return nil;
+    NSRange dot = [appID rangeOfString:@"."];
+    if (dot.location == NSNotFound) return appID;
+    NSString *bundle = [appID substringFromIndex:NSMaxRange(dot)];
+    return bundle.length ? bundle : nil;
+}
+
 BOOL wq_hotdog_service_refused(void)
 {
     NSRecursiveLock *lock = wq_hd_lock();
@@ -1736,6 +1760,8 @@ BOOL wq_hotdog_entitled(void) { return NO; }
 BOOL wq_hotdog_available(void) { return NO; }
 BOOL wq_hotdog_service_refused(void) { return gHDServiceRefused; }
 NSString *wq_hotdog_identity_problem(void) { return gHDIdentityProblem; }
+NSString *wq_hotdog_signing_bundle_id(void) { return nil; }
+NSString *wq_hotdog_application_identifier(void) { return nil; }
 WQHotdogServiceState wq_hotdog_probe_service(NSTimeInterval *seconds, NSString **detail)
 {
     if (seconds) *seconds = 0;

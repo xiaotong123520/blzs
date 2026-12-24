@@ -1,6 +1,6 @@
 {
-  "version": 11,
-  "announcement": "热更新 v11：所有分组都做抽屉（已适配/系统/实验适配点标题折叠）。QQ 9.3.95 液态玻璃需要 iOS 27 或更高，iOS 26 上键写进去也不生效；多开副本签名对不上 hotd0g 被系统切断是多开改ID的限制，主包没坏，系统开关用原包开。",
+  "version": 12,
+  "announcement": "热更新 v12：系统全局开关多开开不了的原因找到了——签名标识和安装 ID 对不上，系统就切断。修法：签名/多开工具里把玻璃助手 Bundle ID 改成签名标识（Tong 的证书是 app.lion7543.sunset456）再签再装，或换与 com.ssdsl.qqglasshelper 匹配的描述文件重签；装好用那一份开一次全局生效。原包签名标识对不上也一样开不了。选“我的 iPhone”文件夹救不了 ID 对不上。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {

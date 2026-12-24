@@ -404,6 +404,8 @@ NSDictionary<NSString *, id> *WCSandboxEnvironment(void) {
         @"hotdogStatus": hotdogStatus,
         @"hotdogIdentityProblem": wq_hotdog_identity_problem() ?: @"",
         @"bundleID": NSBundle.mainBundle.bundleIdentifier ?: @"",
+        @"signingBundleID": wq_hotdog_signing_bundle_id() ?: @"",
+        @"applicationIdentifier": wq_hotdog_application_identifier() ?: @"",
         @"isClone": @(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.ssdsl.qqglasshelper"]),
     };
 }
