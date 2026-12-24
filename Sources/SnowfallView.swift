@@ -20,9 +20,9 @@ struct SnowfallView: View {
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 for f in flakes {
                     let y = ((f.phase / 6.28) + t * f.speed).truncatingRemainder(dividingBy: 1.1) - 0.05
-                    let x = f.x * size.width + sin(t * 0.9 + f.phase) * f.sway
-                    let r = f.size
-                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y * size.height - r, width: r * 2, height: r * 2)),
+                    let x = CGFloat(f.x) * size.width + CGFloat(sin(t * 0.9 + f.phase) * f.sway)
+                    let r = CGFloat(f.size)
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: CGFloat(y) * size.height - r, width: r * 2, height: r * 2)),
                              with: .color(.white.opacity(0.45 + min(f.size, 5) / 5 * 0.45)))
                 }
             }
@@ -95,7 +95,7 @@ struct ChristmasHatView: View {
             // 冬青叶 + 红果：帽檐左上方自绘
             for (angle, dx, dy) in [(-32.0, 0.16, 0.66), (18.0, 0.24, 0.62)] {
                 var leafCtx = ctx
-                leafCtx.translateBy(x: w * dx, y: h * dy)
+                leafCtx.translateBy(x: w * CGFloat(dx), y: h * CGFloat(dy))
                 leafCtx.rotate(by: .degrees(angle))
                 let leaf = Path(ellipseIn: CGRect(x: -w * 0.13, y: -h * 0.055,
                                                   width: w * 0.26, height: h * 0.11))
@@ -103,12 +103,12 @@ struct ChristmasHatView: View {
             }
             for (dx, dy) in [(0.20, 0.68), (0.26, 0.72), (0.21, 0.75)] {
                 let r = w * 0.045
-                ctx.fill(Path(ellipseIn: CGRect(x: w * dx - r, y: h * dy - r, width: r * 2, height: r * 2)),
+                ctx.fill(Path(ellipseIn: CGRect(x: w * CGFloat(dx) - r, y: h * CGFloat(dy) - r, width: r * 2, height: r * 2)),
                          with: .color(Color(red: 0.80, green: 0.08, blue: 0.12)))
             }
             // 白球：挂在垂下的帽尖上，更大、更靠右探出
             let pomR = w * 0.17
-            let pom = Path(ellipseIn: CGRect(x: w * 0.94 - pomR, y: h * 0.46 - pomR,
+            let pom = Path(ellipseIn: CGRect(x: w * 0.82 - pomR, y: h * 0.46 - pomR,
                                              width: pomR * 2, height: pomR * 2))
             ctx.fill(pom, with: .radialGradient(
                 Gradient(colors: [.white, Color(red: 0.88, green: 0.90, blue: 0.94)]),
