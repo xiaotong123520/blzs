@@ -45,7 +45,7 @@ final class ProbeModuleModel: ObservableObject {
         if let result = reply.scan {
             scan = result
             message = result.hits.isEmpty
-                ? GL("扫描完成：未发现命中关键词的键。未命中不写猜测键。")
+                ? GL("扫描完成：未发现命中关键词的键。可试下方实验模式自写候选键（未保证生效）。")
                 : GL("扫描完成：命中 \(result.hits.count) 条，其中可翻转 \(result.hits.filter(\.isWritable).count) 条。")
             append(message)
         }
@@ -85,6 +85,27 @@ final class ProbeModuleModel: ObservableObject {
             do {
                 let text = try store.writeCustom(app: app, container: container,
                                                  relativePath: relativePath, keyName: keyName, value: value)
+                return ProbeReply(scan: try? store.scan(app: app),
+                                  backup: store.latestBackup(app: app), message: text)
+            } catch {
+                return ProbeReply(backup: store.latestBackup(app: app),
+                                  error: error.localizedDescription)
+            }
+        }
+        apply(reply, app: app)
+    }
+
+    func applyExperiment(app: ProbeApp) async {
+        guard !busy, app.canProbe else { return }
+        busy = true
+        defer { busy = false }
+        error = ""
+        message = ""
+        let container = scan?.container
+        let reply = await GlassWorker.shared.run {
+            let store = ProbeStore()
+            do {
+                let text = try store.applyExperiment(app: app, container: container)
                 return ProbeReply(scan: try? store.scan(app: app),
                                   backup: store.latestBackup(app: app), message: text)
             } catch {
@@ -163,7 +184,7 @@ struct ProbeModuleView: View {
                 GlassCard {
                     Label(ProbeCatalog.disclaimer, systemImage: "exclamationmark.magnifyingglass")
                         .font(.subheadline.weight(.semibold))
-                    Text(GL("以下 \(ProbeCatalog.apps.count) 个 App 没有公开已验证的液态玻璃实验键。本模式只读扫描其 Library/Preferences 与 Documents 浅层 plist/JSON 中键名含 liquid/glass/solarium/foldable/duo/redesign/adaptive_layout/tabbar 等关键词的条目；命中布尔或 \"true\"/\"false\" 字符串才可翻转，写前完整备份、写后回读校验、失败自动回滚。未命中只报告未发现，绝不写入猜测键。"))
+                    Text(GL("以下 \(ProbeCatalog.apps.count) 个 App 没有公开已验证的液态玻璃实验键。本模式只读扫描其 Library/Preferences 与 Documents 浅层 plist/JSON 中键名含 liquid/glass/solarium/foldable/duo/redesign/adaptive_layout/tabbar 等关键词的条目；命中布尔或 \"true\"/\"false\" 字符串才可翻转，写前完整备份、写后回读校验、失败自动回滚。未命中可进入详情用实验模式自动生成候选键写入偏好（纯猜测、未保证生效，备份可还原）。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                     Text(GL("其中 \(ProbeCatalog.probeableCount) 个已有 Bundle ID 可扫描（常识待核的会明示并在定位时校验容器标识），\(ProbeCatalog.unverifiedCount) 个 Bundle ID 待核实，核实前不可扫描。"))
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
@@ -261,6 +282,7 @@ private struct ProbeAppDetailView: View {
     @State private var showConnection = false
     @State private var confirmRestore = false
     @State private var confirmCustom = false
+    @State private var confirmExperiment = false
     @State private var customPath = ""
     @State private var customKey = ""
     @State private var customKind = 0 // 0 布尔，1 字符串，2 数字
@@ -277,6 +299,7 @@ private struct ProbeAppDetailView: View {
                 if app.canProbe {
                     scanCard
                     if let scan = model.scan { hitsCard(scan) }
+                    experimentCard
                     customCard
                     backupCard
                 }
@@ -307,6 +330,12 @@ private struct ProbeAppDetailView: View {
             Button(GL("取消"), role: .cancel) {}
         } message: {
             Text(GL("将把最近一次备份的原文件写回 \(app.name) 容器；还原前会自动快照当前文件。"))
+        }
+        .confirmationDialog(Text(GL("写入实验候选键？")), isPresented: $confirmExperiment, titleVisibility: .visible) {
+            Button(GL("备份后写入实验键")) { Task { await model.applyExperiment(app: app) } }
+            Button(GL("取消"), role: .cancel) {}
+        } message: {
+            Text(GL("实验模式：自动生成 \(ProbeStore.experimentCandidateKeys.count) 个常见命名候选键（liquid_glass / solarium 等）写入 \(app.name) 偏好。纯猜测、实验未保证生效；写前完整备份，可用「还原最近备份」撤销。"))
         }
         .confirmationDialog(Text(GL("写入自定义键？")), isPresented: $confirmCustom, titleVisibility: .visible) {
             Button(GL("备份后写入")) {
@@ -375,7 +404,7 @@ private struct ProbeAppDetailView: View {
             GlassFeatureHeading(title: GL("扫描结果"), subtitle: GL("命中 \(scan.hits.count) 条 · 可翻转 \(scan.hits.filter(\.isWritable).count) 条"),
                                 symbol: "list.bullet.rectangle", tint: tint)
             if scan.hits.isEmpty {
-                Text(GL("未发现命中关键词的键。未命中不写猜测键；如确有线索，可用下方自定义键入口手动写入。"))
+                Text(GL("未发现命中关键词的键。可用下方实验模式自写候选键，或自定义键入口手动写入。"))
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
             } else {
@@ -413,6 +442,20 @@ private struct ProbeAppDetailView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var experimentCard: some View {
+        GlassCard {
+            GlassFeatureHeading(title: GL("实验模式（自写候选键）"), subtitle: GL("无实证键时自己生成实验"),
+                                symbol: "flask", tint: .orange)
+            Text(GL("没有液态玻璃的 App，自己提交代码写实验：自动生成 \(ProbeStore.experimentCandidateKeys.count) 个候选键（liquid_glass、liquidGlassEnabled、solarium、glass_tabbar、ios26_redesign 等常见命名）写入 \(app.name) 的 Library/Preferences 偏好，全部为 true。实验未保证生效——键名对不上或客户端未实现渲染时无变化。写前完整备份、写后回读校验、失败自动回滚，可用下方「还原最近备份」撤销。"))
+                .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
+            Button { confirmExperiment = true } label: {
+                Label(GL("写入实验候选键"), systemImage: "flask").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).tint(.orange).disabled(model.busy)
+            .accessibilityIdentifier("probe.experiment")
+        }
     }
 
     private var customValue: ProbeCustomValue? {

@@ -906,6 +906,100 @@ struct ProbeStore {
         }
     }
 
+    // MARK: - 实验模式（2.4.0 自写候选键）
+
+    /// 实验模式候选键：无实证键 App 的常见命名变体（蛇形/驼峰/点分/前缀式），
+    /// 全部写布尔 true。纯猜测、未保证生效；已有非布尔值的同名键跳过不覆盖。
+    static let experimentCandidateKeys: [String] = [
+        "liquid_glass", "liquidGlass", "liquid_glass_enabled", "liquidGlassEnabled",
+        "enable_liquid_glass", "enableLiquidGlass", "ios_liquid_glass", "ios_liquid_glass_enable",
+        "liquid_glass_enable", "use_liquid_glass", "liquid_glass_ui", "liquid_glass_tabbar",
+        "liquid_glass_tab_bar", "tabbar_liquid_glass", "tab_bar_liquid_glass",
+        "solarium", "solarium_enabled", "enable_solarium", "use_solarium",
+        "glass_ui", "glassUI", "glass_enabled", "enable_glass", "glass_tabbar", "glass_tab_bar",
+        "ios26_liquid_glass", "ios26_glass", "ios26_redesign", "ios26_ui", "ios_26_liquid_glass",
+        "ios27_liquid_glass", "ios27_glass", "ios27_redesign",
+        "redesign_enabled", "enable_redesign", "new_ui_enabled", "adaptive_layout_enabled",
+        "duo_glass", "duo_liquid_glass", "foldable_liquid_glass", "liquid_glass_foldable",
+        "com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck",
+        "com.apple.SwiftUI.IgnoreSolariumOptOut",
+        "com.apple.SwiftUI.IgnoreSolariumHardwareCheck"
+    ]
+
+    /// 实验模式：把候选键批量写入目标 App 的偏好 plist
+    /// （Library/Preferences/<bundle>.plist，不存在则新建）。写前完整备份、
+    /// 写后回读校验、失败回滚；还原走「还原最近备份」。
+    func applyExperiment(app: ProbeApp, container: String?) throws -> String {
+        let bundle = try bundleID(of: app)
+        let relativePath = "Library/Preferences/\(bundle).plist"
+        let root = try container ?? resolveContainer(app: app)
+        return try withAccess(app: app, container: root) { containerRoot in
+            let target = try safePath(root: containerRoot, relativePath: relativePath, leafMustExist: false)
+            let exists = FileManager.default.fileExists(atPath: target.path)
+            let original = exists ? try readFile(target, limit: Self.writeFileSizeLimit) : nil
+            var dictionary: [String: Any] = [:]
+            var format = PropertyListSerialization.PropertyListFormat.binary
+            if let original {
+                var parsedFormat = PropertyListSerialization.PropertyListFormat.xml
+                let parsed = try PropertyListSerialization.propertyList(from: original, options: [], format: &parsedFormat)
+                guard let existing = parsed as? [String: Any] else {
+                    throw issue(GL("偏好文件顶层不是字典，实验模式未写入。"))
+                }
+                dictionary = existing
+                format = parsedFormat
+            }
+            var written = 0
+            var skipped = 0
+            for key in Self.experimentCandidateKeys {
+                if let existing = dictionary[key] {
+                    if isBool(existing), let number = existing as? NSNumber {
+                        if !number.boolValue { dictionary[key] = true; written += 1 }
+                    } else { skipped += 1 }
+                } else {
+                    dictionary[key] = true
+                    written += 1
+                }
+            }
+            guard written > 0 else {
+                return GL("实验候选键已全部存在，未重复写入。实验未保证生效。")
+            }
+            let output = try PropertyListSerialization.data(fromPropertyList: dictionary, format: format, options: 0)
+            let summary = GL("实验模式写入 \(written) 个候选键（跳过 \(skipped) 个已有非布尔键）")
+            let backupDirectory = try backup(original: original ?? Data(), app: app, container: containerRoot,
+                                             relativePath: relativePath, summary: summary,
+                                             kind: exists ? "experiment" : "experimentAbsent")
+            let attributes: [FileAttributeKey: Any] = exists
+                ? try FileManager.default.attributesOfItem(atPath: target.path)
+                : [.posixPermissions: 0o600]
+            do {
+                try write(output, to: target, attributes: attributes)
+                let readback = try readFile(target, limit: Self.writeFileSizeLimit)
+                guard readback == output,
+                      let reparsed = try PropertyListSerialization.propertyList(from: readback, format: nil) as? [String: Any],
+                      Self.experimentCandidateKeys.allSatisfy({ key in
+                          guard let value = reparsed[key] else { return true }
+                          return !isBool(value) || (value as? NSNumber)?.boolValue == true
+                      }) else {
+                    throw issue(GL("实验写入回读不一致。"))
+                }
+            } catch {
+                let failure = error.localizedDescription
+                do {
+                    if let original {
+                        try write(original, to: target, attributes: attributes)
+                    } else {
+                        try FileManager.default.removeItem(at: target)
+                    }
+                } catch {
+                    throw issue(failure + GL("。回滚未完成，原文件保存在：\(backupDirectory.path)"))
+                }
+                throw issue(failure + GL("。已恢复实验前的文件。"))
+            }
+            GlassSandboxRecordDiagnostic(GL("实验模式 \(app.name)：写入 \(written) 键，跳过 \(skipped)"))
+            return GL("实验模式已写入 \(written) 个候选键到 \(relativePath)（跳过 \(skipped) 个），原文件备份在 \(backupDirectory.lastPathComponent)，可用「还原最近备份」撤销。实验未保证生效，请完全退出并重新打开 \(app.name) 查看。")
+        }
+    }
+
     // MARK: - 还原最近备份
 
     /// 把最近一次备份的原文件写回目标容器。还原前先把当前文件快照为 preRestore 备份
@@ -937,9 +1031,17 @@ struct ProbeStore {
                 ? try FileManager.default.attributesOfItem(atPath: target.path)
                 : [FileAttributeKey.posixPermissions: 0o600]
             do {
-                try write(backupData, to: target, attributes: attributes)
-                guard try readFile(target, limit: Self.writeFileSizeLimit) == backupData else {
-                    throw issue(GL("还原后的文件回读不一致。"))
+                if (manifest["kind"] as? String) == "experimentAbsent" {
+                    // 实验前该偏好文件不存在：还原即删除实验新建的文件。
+                    if exists { try FileManager.default.removeItem(at: target) }
+                    guard !FileManager.default.fileExists(atPath: target.path) else {
+                        throw issue(GL("还原删除实验文件失败。"))
+                    }
+                } else {
+                    try write(backupData, to: target, attributes: attributes)
+                    guard try readFile(target, limit: Self.writeFileSizeLimit) == backupData else {
+                        throw issue(GL("还原后的文件回读不一致。"))
+                    }
                 }
             } catch {
                 let failure = error.localizedDescription

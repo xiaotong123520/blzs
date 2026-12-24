@@ -57,7 +57,7 @@ struct ProbeApp: Identifiable, Hashable, Sendable {
 enum ProbeCatalog {
     /// 探测模式的固定声明，列表页与详情页共用，避免文案漂移。
     static var disclaimer: String {
-        GL("探测模式：无公开已验证键，命中才写，未命中不写猜测键")
+        GL("探测模式：无公开已验证键；可扫描命中，也可用实验模式自写候选键（未保证生效）")
     }
 
     /// 130 个「仅探测模式」App：前 39 个与 research-apps.md 一致，后 91 个为 2.3.0 新增（Bundle ID 经 iTunes Search API 核实，2026-12-24）。
