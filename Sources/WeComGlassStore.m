@@ -157,8 +157,7 @@ static NSString *WCMMapDir(NSString *container) {
 
 /// 基底已定位容器并对根目录授权（GPWithContainer），此处直接使用传入容器。
 static NSString *WCOpenContainer(NSString *container, NSMutableString *log) {
-    [log appendFormat:@"企业微信容器：%@
-", container];
+    [log appendFormat:@"企业微信容器：%@\n", container];
     return container.length ? container : nil;
 }
 
