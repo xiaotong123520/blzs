@@ -372,7 +372,7 @@ private struct ProbeAppDetailView: View {
             Button(GL("备份后写入实验键")) { Task { await model.applyExperiment(app: app) } }
             Button(GL("取消"), role: .cancel) {}
         } message: {
-            Text(GL("实验模式：自动生成 \(ProbeStore.experimentCandidateKeys.count) 个常见命名候选键（liquid_glass / solarium 等）写入 \(app.name) 偏好。纯猜测、实验未保证生效；写前完整备份，可用「还原最近备份」撤销。"))
+            Text(GL("实验模式：自动生成 \(ProbeStore.experimentKeys(for: app.bundleID ?? "").count) 个常见命名候选键（liquid_glass / solarium 等）写入 \(app.name) 偏好。纯猜测、实验未保证生效；写前完整备份，可用「还原最近备份」撤销。"))
         }
         .confirmationDialog(Text(GL("写入自定义键？")), isPresented: $confirmCustom, titleVisibility: .visible) {
             Button(GL("备份后写入")) {
@@ -485,7 +485,7 @@ private struct ProbeAppDetailView: View {
         GlassCard {
             GlassFeatureHeading(title: GL("实验模式（自写候选键）"), subtitle: GL("无实证键时自己生成实验"),
                                 symbol: "flask", tint: .orange)
-            Text(GL("没有液态玻璃的 App，自己提交代码写实验：自动生成 \(ProbeStore.experimentCandidateKeys.count) 个候选键（liquid_glass、liquidGlassEnabled、solarium、glass_tabbar、ios26_redesign 等常见命名）写入 \(app.name) 的 Library/Preferences 偏好，全部为 true。实验未保证生效——键名对不上或客户端未实现渲染时无变化。写前完整备份、写后回读校验、失败自动回滚，可用下方「还原最近备份」撤销。"))
+            Text(GL("没有液态玻璃的 App，自己提交代码写实验：自动生成 \(ProbeStore.experimentKeys(for: app.bundleID ?? "").count) 个候选键（liquid_glass、liquidGlassEnabled、solarium、glass_tabbar、ios26_redesign 等常见命名）写入 \(app.name) 的 Library/Preferences 偏好，全部为 true。实验未保证生效——键名对不上或客户端未实现渲染时无变化。写前完整备份、写后回读校验、失败自动回滚，可用下方「还原最近备份」撤销。"))
                 .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
             Button { confirmExperiment = true } label: {
                 Label(GL("写入实验候选键"), systemImage: "flask").frame(maxWidth: .infinity)

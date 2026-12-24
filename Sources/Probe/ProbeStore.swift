@@ -936,10 +936,10 @@ struct ProbeStore {
         "com.netease.cloudmusic", "com.tencent.QQMusic", "com.kugou.kugou1002"
     ]
     static func isConflictKey(_ key: String) -> Bool {
-        let k = key.lowercased()
-        return k.contains("tabbar") || k.contains("tab_bar") || k.contains("redesign")
-            || k.contains("adaptive_layout") || k.contains("new_ui") || k.contains("solarium")
-            || k.hasPrefix("com.apple.swiftui.")
+        // 归一化后匹配，覆盖 tab_bar/tab-bar/adaptiveLayout/newUI 等变体
+        let k = key.lowercased().filter { $0.isLetter || $0.isNumber }
+        return k.contains("tabbar") || k.contains("redesign") || k.contains("adaptivelayout")
+            || k.contains("newui") || k.contains("solarium") || k.contains("ignoresolarium")
     }
     /// 实际写入的候选键（2.5.3 全软件方案）：所有 App 一律排除冲突键
     /// （tabbar/redesign/adaptive/new_ui/solarium/com.apple.SwiftUI.*），
@@ -964,7 +964,7 @@ struct ProbeStore {
                   var dictionary = parsed as? [String: Any] else {
                 return GL("未找到偏好文件，无冲突键可修。若仍点不开，请关系统 Solarium 全局开关后重开 \(app.name)。")
             }
-            let removed = dictionary.keys.filter { Self.isConflictKey($0) }
+            let removed = dictionary.keys.filter { Self.experimentCandidateKeys.contains($0) && Self.isConflictKey($0) }
             guard !removed.isEmpty else {
                 return GL("偏好里没有冲突键。若仍点不开，多半是系统 Solarium 全局开关的玻璃底栏盖住播放栏，请关掉它后完全退出并重开 \(app.name)。")
             }
@@ -978,7 +978,7 @@ struct ProbeStore {
                 try write(output, to: target, attributes: attributes)
                 let readback = try readFile(target, limit: Self.writeFileSizeLimit)
                 guard let reparsed = try PropertyListSerialization.propertyList(from: readback, format: nil) as? [String: Any],
-                      !reparsed.keys.contains(where: { Self.isConflictKey($0) }) else {
+                      !reparsed.keys.contains(where: { Self.experimentCandidateKeys.contains($0) && Self.isConflictKey($0) }) else {
                     throw issue(GL("修复回读不一致。"))
                 }
             } catch {
