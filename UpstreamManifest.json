@@ -1,0 +1,118 @@
+{
+  "upstream_repository": "https://github.com/PIE-xu/WCDuoGlass",
+  "upstream_commit": "1fd13cfdbac3e7057b16576162022dae0e87bc66",
+  "license": "GPL-3.0-or-later",
+  "files": {
+    "worse_query.h": {
+      "upstream_sha256": "1e3f7811736b7ef5cf7b6c81784338d415813cdcf1b4dd404ab2cb2d03a2cd20",
+      "project_sha256": "1e3f7811736b7ef5cf7b6c81784338d415813cdcf1b4dd404ab2cb2d03a2cd20",
+      "unchanged": true
+    },
+    "worse_query.m": {
+      "upstream_sha256": "46762ae5a0e3fe4f04b7c74f02a94ad665b3f9fc7d015fced173b5b3eaee6cbd",
+      "project_sha256": "46762ae5a0e3fe4f04b7c74f02a94ad665b3f9fc7d015fced173b5b3eaee6cbd",
+      "unchanged": true
+    },
+    "WCSandbox.h": {
+      "upstream_sha256": "b248106c9c5c13b96d4bd78660fa07559c36076857f21fce33af9106449f9c58",
+      "project_sha256": "0ef92eddddc134dce9baf4c11b7e94d90bd75af712c0809c6d7017c7822caf52",
+      "unchanged": false
+    },
+    "WCSandbox.m": {
+      "upstream_sha256": "9da3a7add5b30c7397b24cd508f60faf09d8f008d1b77e4f7c13c8a74ea47e85",
+      "project_sha256": "4c54f111cf3c9f9859706f569370bbc00d4aa17e9aa0b3fc1b9563ce490356fd",
+      "unchanged": false
+    },
+    "ExptStore.h": {
+      "upstream_sha256": "7db4bd96e3fcbf1a53d106ad7d1639fb81f45b728d7f7acff2582bc6c558c286",
+      "project_sha256": "7db4bd96e3fcbf1a53d106ad7d1639fb81f45b728d7f7acff2582bc6c558c286",
+      "unchanged": true
+    },
+    "ExptStore.m": {
+      "upstream_sha256": "3c4143e1f515b2bbc4e8a5216046ccac563b626fe9cc0d6c9c9091f427132485",
+      "project_sha256": "aa4045888ff163c92ae487778ea2ee05d9c0a7ba345a1e1f5475a066ac3d602e",
+      "unchanged": false
+    },
+    "ExptInsert.h": {
+      "upstream_sha256": "df45566e13e99ea6c109aa037f5551b612c63420ec9dd1f82e12a204a512c68a",
+      "project_sha256": "af2cf23ab798609a818eda3364a3de56cef263d4d76fd187563717308dad0b4e",
+      "unchanged": false
+    },
+    "ExptInsert.m": {
+      "upstream_sha256": "3bd742f265ed5f92b54b272cba50e5a08e7f605d0c26545504830f15606ec9b5",
+      "project_sha256": "3b8c3cf7c036709fa78b975693901d8b768502596518b02de425f5be30e92cb4",
+      "unchanged": false
+    },
+    "PBWire.h": {
+      "upstream_sha256": "f1d6fb1a2989776ee024f00d11093896923c1c74e29cf2f8357fdb6e6e7cbbb9",
+      "project_sha256": "f1d6fb1a2989776ee024f00d11093896923c1c74e29cf2f8357fdb6e6e7cbbb9",
+      "unchanged": true
+    },
+    "PBWire.m": {
+      "upstream_sha256": "6f8814033506e0d9eec4edf7bce40141aa7d3dad5a75683f623868d3f9896311",
+      "project_sha256": "6f8814033506e0d9eec4edf7bce40141aa7d3dad5a75683f623868d3f9896311",
+      "unchanged": true
+    }
+  },
+  "hotdog": {
+    "upstream_repository": "https://github.com/kolbicz/WQFiles",
+    "upstream_tag": "v0.9.74",
+    "upstream_commit": "46c71ec2cb800153fce1196520aa82ae3fb05991",
+    "original_author_repository": "https://github.com/lostfnm/hotd0g",
+    "license": "GPL-3.0-or-later",
+    "files": {
+      "WQHotdog.h": {
+        "upstream_sha256": "beb334bded699a52bc807a0deb99c9b64ecf268481c96059e29ec2631c36ea63",
+        "project_sha256": "beb334bded699a52bc807a0deb99c9b64ecf268481c96059e29ec2631c36ea63",
+        "unchanged": true
+      },
+      "WQHotdog.m": {
+        "upstream_sha256": "707bd811ae42e4c62dada416743ad2d6f5d4472d95614af9949f957479702993",
+        "project_sha256": "210886f7f97bfd49faa818379ad8edf5ad839f32b3b7f92fbd139bfc96fe59b0",
+        "unchanged": false
+      }
+    },
+    "adaptations": [
+      "保留书签改写、FileProvider 伪造路由、Shortcuts XPC 连接、安静授权与目录枚举主逻辑。",
+      "日志改接本工具的 WCSandboxLog；状态与身份提示改为中文并使用“玻璃助手”，移除 WQ Files 专属的 Signulous 分支。",
+      "在本工具的 WCSandbox 中增加访问方式、App Group/系统版本判定、自动回退、热切换重置与本地载体设置接口。"
+    ]
+  },
+  "adaptations": [
+    "发现层新增按 bundle ID 定位的公共入口，保留微信兼容入口；授权实现不变。",
+    "授权入口整合 worse_query 与 hotd0g：自动模式失败回退，优先 hotd0g 与仅 worse_query 可切换；两者 handle 统一由 sandbox_extension_release 释放。",
+    "发现层新增 LSApplicationWorkspace 兜底与 /var、/private/var 容器路径统一；原 container_query 与 inode 反查保留。",
+    "微信备份按 App、账号和操作隔离。",
+    "微信业务写入为新开关分配独立实验编号，共享条目先拆出，恢复时保留其他实验。",
+    "修正微信业务备份同秒覆盖、写失败回滚及诊断格式字符串。",
+    "微博实验键和 AB 文件布局来自作者 QQ1828848182 的仓库 https://github.com/QQ1828848182/WBDuoGlass 提交 bf63d63ebb47c8da17c17ec6e297ad12c2f16952（GPL-3.0）。未引入其访问实现。",
+    "修复 inode 发现被助手备份路径中的 Bundle ID 污染：仅接受数据容器根下的标准应用偏好文件，排除自身容器和容器子目录；授权及漏洞实现保持原样。"
+  ],
+  "zstandard": {
+    "repository": "https://github.com/facebook/zstd",
+    "version": "1.5.7",
+    "releaseArchiveSHA256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+    "license": "BSD-3-Clause",
+    "generation": "build/single_file_libs/combine.py -r ../../lib -o zstd.c zstd-in.c",
+    "files": {
+      "zstd.c": "48b36a8e0c6eb43d10bd59d346d467132705750e02b4f90219ca0bc367d91b46",
+      "zstd.h": "9b4bc8245565c98ccfc61c07749928b57e7c0f6fddb0530c4f6aa1971893d88b",
+      "zstd_errors.h": "66a8c3f71d12ea6e797e4f622f31f3f8f81c41b36f48cad4f5de7d8bfb6aac0a",
+      "LICENSE": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    }
+  },
+  "moduleIconAdditions": {
+    "BiliNativeIcon": {
+      "source": "GlassForSlabs reference Resources/AppIcons/bili.png; corresponding app original icon",
+      "sha256": "7a78d63f3e48e760abf21aaddd78cea262309dacffcbedf154a1d6401a24d26a"
+    },
+    "BiliIntlNativeIcon": {
+      "source": "GlassForSlabs reference Resources/AppIcons/biliIntl.png; corresponding app original icon",
+      "sha256": "b1eaf5290dfa17693d5054e2ec3e19e875c16373949e654fb7ae3bf6acaa1afc"
+    },
+    "TikTokNativeIcon": {
+      "source": "GlassForSlabs reference Resources/AppIcons/tiktok.png; corresponding app original icon",
+      "sha256": "a4aeb8f414e3885c903b7ea442940637e77dc53b683bdd675b81b58067b67405"
+    }
+  }
+}

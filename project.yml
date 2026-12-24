@@ -1,0 +1,78 @@
+name: QQGlassHelper
+options:
+  developmentLanguage: zh-Hans
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  QQGlassHelper:
+    type: application
+    platform: iOS
+    sources:
+      - path: Resources/Localization
+        buildPhase: resources
+      - path: Sources
+      - path: Resources/TabbarAnimation
+        type: folder
+        buildPhase: resources
+      - path: Resources/AnimationManifest.json
+        buildPhase: resources
+      - path: Resources/NativeIconManifest.json
+        buildPhase: resources
+      - path: Resources/OpenSourceNotice.txt
+        buildPhase: resources
+      - path: Resources/Zstd-LICENSE.txt
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
+      - path: Assets.xcassets
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
+    info:
+      path: QQGlassHelper-Info.plist
+      properties:
+        CFBundleDisplayName: 玻璃助手
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleLocalizations: [zh-Hans, zh-Hant, en, ja, ko]
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    dependencies:
+      - sdk: Security.framework
+      - sdk: libz.tbd
+      - sdk: libsqlite3.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ssdsl.qqglasshelper
+        PRODUCT_NAME: QQGlassHelper
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        REGISTER_APP_GROUPS: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "2.3.0"
+        CURRENT_PROJECT_VERSION: "38"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        CODE_SIGN_ENTITLEMENTS: QQGlassHelper.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge.h
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) ZSTD_DISABLE_ASM=1"
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+schemes:
+  QQGlassHelper:
+    build:
+      targets:
+        QQGlassHelper: all
+    run:
+      config: Debug
+    archive:
+      config: Release

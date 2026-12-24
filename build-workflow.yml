@@ -1,0 +1,151 @@
+# Glass Assistant CI：无签名构建，产出未签名 IPA 与 ad-hoc 签名 IPA 两个 artifact。
+# 两个 IPA 都仍需用自己的签名身份/侧载工具重签后才能安装；ad-hoc 版只是预先嵌入
+# QQGlassHelper.entitlements（App Groups 权限），供重签时保留。打包与校验步骤与
+# 本地 build.sh 保持一致（entitlements 断言、zip 完整性、Bundle ID 断言）。
+name: Build
+
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned + ad-hoc IPA
+    # 工程要求 iOS 26 SDK（project.yml deploymentTarget iOS 26.0），需带 Xcode 26 的 runner。
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          set -euo pipefail
+          xcode_app="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          echo "Selected: $xcode_app"
+          sudo xcode-select -s "$xcode_app/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate missing icon PNGs
+        # 快照推送带不了二进制 PNG：AppIcon 用仓库自带 make_icon.swift 生成，
+        # 其余 App 图标生成纯色占位图，保证 actool 能过。
+        run: |
+          set -euo pipefail
+          if [ ! -f Assets.xcassets/AppIcon.appiconset/AppIcon.png ]; then
+            swift make_icon.swift Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          fi
+          python3 - <<'PY'
+          import json, pathlib, struct, zlib
+          def png(path, size=180, rgb=(120,180,240)):
+              raw = b''.join(b'\x00' + bytes(rgb)*size for _ in range(size))
+              def chunk(t, d):
+                  c = struct.pack('>I', len(d)) + t + d
+                  return c + struct.pack('>I', zlib.crc32(t+d) & 0xffffffff)
+              data = b'\x89PNG\r\n\x1a\n'
+              data += chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0))
+              data += chunk(b'IDAT', zlib.compress(raw))
+              data += chunk(b'IEND', b'')
+              pathlib.Path(path).write_bytes(data)
+          for cj in pathlib.Path('Assets.xcassets').glob('*.imageset/Contents.json'):
+              for img in json.loads(cj.read_text()).get('images', []):
+                  fn = img.get('filename')
+                  if fn and not (cj.parent/fn).exists():
+                      png(cj.parent/fn)
+                      print('placeholder', cj.parent/fn)
+          PY
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild -project QQGlassHelper.xcodeproj -scheme QQGlassHelper \
+            -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$GITHUB_WORKSPACE/.build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Package unsigned and ad-hoc IPAs
+        run: |
+          set -euo pipefail
+          build_root="$GITHUB_WORKSPACE/.build"
+          built_app="$build_root/DerivedData/Build/Products/Release-iphoneos/QQGlassHelper.app"
+          test -d "$built_app"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$built_app/Info.plist")"
+          build_number="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$built_app/Info.plist")"
+          echo "Version: $version (build $build_number)"
+          mkdir -p dist
+
+          # --- 未签名 IPA：原样打包构建产物，去除可能残留的签名目录 ---
+          unsigned_stage="$build_root/package-unsigned"
+          mkdir -p "$unsigned_stage/Payload"
+          unsigned_app="$unsigned_stage/Payload/QQGlassHelper.app"
+          if [ -e "$unsigned_app" ]; then rm -rf "$unsigned_app"; fi
+          ditto --noextattr --noqtn "$built_app" "$unsigned_app"
+          rm -rf "$unsigned_app/_CodeSignature"
+
+          # --- ad-hoc IPA：与 build.sh 相同，嵌入 entitlements 后 ad-hoc 签名并校验 ---
+          adhoc_stage="$build_root/package-adhoc"
+          mkdir -p "$adhoc_stage/Payload"
+          adhoc_app="$adhoc_stage/Payload/QQGlassHelper.app"
+          if [ -e "$adhoc_app" ]; then rm -rf "$adhoc_app"; fi
+          ditto --noextattr --noqtn "$built_app" "$adhoc_app"
+          # 保留上游 App Groups 权限，供侧载工具重签。
+          codesign --force --sign - --entitlements QQGlassHelper.entitlements --generate-entitlement-der "$adhoc_app"
+          codesign --verify --strict "$adhoc_app"
+          codesign -d --entitlements :- "$adhoc_app" > "$build_root/embedded-entitlements.plist" 2>/dev/null
+
+          /usr/bin/python3 - "$version" \
+            "$unsigned_app" "dist/GlassAssistant-$version-unsigned.ipa" \
+            "$adhoc_app" "dist/GlassAssistant-$version-adhoc.ipa" \
+            "$build_root/embedded-entitlements.plist" <<'PY'
+          import pathlib, plistlib, sys, zipfile
+          version = sys.argv[1]
+          # 与 build.sh 相同的 entitlements 校验：必须嵌入 App Groups 权限。
+          entitlements = plistlib.loads(pathlib.Path(sys.argv[6]).read_bytes())
+          assert entitlements['com.apple.security.application-groups'] == ['group.com.example.wcduoglass'], entitlements
+          for app_arg, output_arg in ((sys.argv[2], sys.argv[3]), (sys.argv[4], sys.argv[5])):
+              app = pathlib.Path(app_arg); output = pathlib.Path(output_arg)
+              with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+                  for path in sorted(app.rglob('*')):
+                      if path.is_file():
+                          archive.write(path, path.relative_to(app.parent.parent))
+              with zipfile.ZipFile(output) as archive:
+                  assert archive.testzip() is None
+                  info = plistlib.loads(archive.read('Payload/QQGlassHelper.app/Info.plist'))
+                  assert info['CFBundleIdentifier'] == 'com.ssdsl.qqglasshelper', info['CFBundleIdentifier']
+                  assert info['CFBundleShortVersionString'] == version, info['CFBundleShortVersionString']
+              print(output)
+          PY
+          ls -lh dist/
+          shasum -a 256 dist/*.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassAssistant-unsigned-ipa
+          path: dist/*-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload ad-hoc IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassAssistant-adhoc-ipa
+          path: dist/*-adhoc.ipa
+          if-no-files-found: error

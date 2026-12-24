@@ -1,0 +1,17 @@
+玻璃助手 / Glass Assistant 2.0.0
+基于 WCDuoGlass：https://github.com/PIE-xu/WCDuoGlass
+许可证：GPL-3.0-or-later，完整文本见包内 LICENSE。
+上游 worse_query.h/.m 原样保留；发现层按应用标识选择目标。
+hotd0g 访问实现适配自 WQ Files：https://github.com/kolbicz/WQFiles
+hotd0g 原作者：Simon Münch (lostfnm)，https://github.com/lostfnm/hotd0g，GPL-3.0-or-later。
+微博实验键和 AB 文件布局来自作者 QQ1828848182 的仓库：
+https://github.com/QQ1828848182/WBDuoGlass
+提交 bf63d63ebb47c8da17c17ec6e297ad12c2f16952，许可证 GPL-3.0。
+QQ、WeChat、X、京东、微博与淘宝的业务缓存和界面独立管理，改动源码随 IPA 提供。
+B 站国内版与国际版独立管理；dd_core_data 配置格式参考 GlassForSlabs 的 ZBBiliStore（GPL-3.0-or-later，源码注明移植自 Bilibili-GlassHelper）：
+https://github.com/VincentGan260/GlassForSlabs/blob/ce11e14/Sources/ObjC/ZBBiliStore.m
+QQ 动画资源来自 QQ 9.3.90.610，相关权利属于各自权利人。
+QQ、WeChat、京东、微博与淘宝标识取自对应应用原装图标，相关权利属于各自权利人。微博图标来自 16.12.0 的 WeiboAppIcon60x60@2x.png。淘宝图标来自 10.70.0 的 AppIcon60x60@2x.png。
+
+Zstandard 1.5.7：https://github.com/facebook/zstd/tree/v1.5.7
+使用 BSD 许可证分支，完整许可见 Zstd-LICENSE.txt。TikTok 编码格式依据用户提供的 SE2 48.2.0 实测资料适配。

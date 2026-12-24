@@ -1,0 +1,38 @@
+# 本机构建产物与临时工作目录
+.build/
+build/
+dist/
+outputs/
+work/
+DerivedData/
+*.xcarchive/
+*.app/
+*.dSYM/
+*.dSYM.zip
+*.ipa
+*.IPA
+*.zip
+*.log
+*.xcresult/
+
+# 签名材料与本地配置
+*.p12
+*.p8
+*.pfx
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+!.env.example
+
+# Xcode 用户状态与系统文件
+xcuserdata/
+*.xcuserstate
+.xcodebuildmcp/
+.DS_Store
+.AppleDouble
+__pycache__/
+*.pyc

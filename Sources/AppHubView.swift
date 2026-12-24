@@ -1,0 +1,137 @@
+import SwiftUI
+
+struct AppHubView: View {
+    @ObservedObject private var languageSettings = AppLanguageSettings.shared
+    @ObservedObject var registry: AppRegistry
+    @State private var showAbout = false
+    @State private var showSettings = false
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.0"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    hero
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text(GL("选择应用")).font(.title3.bold())
+                            Spacer()
+                            Text(GL("\(registry.modules.count) 个应用")).font(.caption).foregroundStyle(.secondary)
+                        }.padding(.horizontal, 4)
+                        ForEach(registry.modules) { module in
+                            NavigationLink {
+                                module.makeDestination()
+                            } label: {
+                                moduleCard(module)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                    GlassCard {
+                        Label(GL("操作前，先退出目标 App"), systemImage: "app.badge.checkmark")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        Text(GL("完成设置后，重新打开对应应用即可。每个应用的设置单独管理。"))
+                            .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
+                    }
+                    Text(GL("玻璃助手 \(appVersion) · 基于 WCDuoGlass"))
+                        .font(.system(size: 10)).foregroundStyle(.tertiary).padding(.bottom, 12)
+                }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
+            }
+            .background(GlassBackground(tint: GlassStyle.qqBlue))
+            .navigationTitle(GL("玻璃助手"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel(GL("设置"))
+                        .accessibilityIdentifier("appSettingsButton")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showAbout = true } label: { Image(systemName: "info.circle") }
+                        .accessibilityLabel(GL("关于玻璃助手"))
+                }
+            }
+            .sheet(isPresented: $showAbout) { aboutSheet }
+            .sheet(isPresented: $showSettings) { LanguageSettingsView() }
+        }
+    }
+
+    private var hero: some View {
+        VStack(spacing: 16) {
+            GlassModuleIcon(symbol: "square.stack.3d.up.fill", tint: GlassStyle.qqBlue)
+            VStack(spacing: 8) {
+                Text(GL("多一点通透")).font(.system(size: 29, weight: .bold, design: .rounded))
+                Text(GL("为熟悉的应用，开启液态玻璃"))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "person.crop.circle").foregroundStyle(GlassStyle.qqBlue)
+                Text(GL("各应用独立管理"))
+                Circle().frame(width: 3, height: 3).padding(.horizontal, 5)
+                Image(systemName: "arrow.uturn.backward").foregroundStyle(GlassStyle.weChatGreen)
+                Text(GL("支持恢复设置"))
+            }.font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity).padding(.top, 12).padding(.bottom, 8)
+    }
+
+    private func moduleCard(_ module: GlassAppModule) -> some View {
+        GlassCard {
+            HStack(spacing: 14) {
+                switch module.iconStyle {
+                case .asset(let name):
+                    NativeAppIcon(name: name)
+                case .xBrand:
+                    XBrandIcon(size: 62)
+                case .symbol:
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18).fill(module.tint.opacity(0.12)).frame(width: 62, height: 62)
+                        Image(systemName: module.symbol).font(.system(size: 27, weight: .medium))
+                            .foregroundStyle(module.tint.gradient)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(LocalizedStringKey(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text(LocalizedStringKey(module.subtitle)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            GlassCapabilityBadges(capabilities: module.capabilities, tint: module.tint)
+                .padding(.top, 3)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(GL("打开\(GLText(module.title))的液态玻璃设置"))
+    }
+
+    private var aboutSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent(GL("名称"), value: GL("玻璃助手"))
+                    LabeledContent(GL("作者"), value: "Tong")
+                    LabeledContent(GL("版本"), value: appVersion)
+                    Text(GL("各应用的开关与备份分别管理。QQ 资源只在缺失时补齐。B 站国内版与国际版会自动读取配置状态，点击开关后才写入。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section(GL("安装与权限")) {
+                    Text(GL("侧载重签时请保留原有 App Groups 权限，worse_query 可直接使用；缺少 App Group 时自动尝试 hotd0g。覆盖升级时使用与上一版相同的签名身份及应用标识，以保留备份。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Text(GL("hotd0g 不要求专用权限，但签名里的 application-identifier 应与实际 Bundle ID 一致；iOS 18 和 iOS 27 通常还需要一枚本地 FileProvider 书签，可在任一应用的“连接与签名设置”里选择“我的 iPhone”文件夹完成。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section(GL("开源许可")) {
+                    Link(GL("WCDuoGlass · 上游项目"), destination: URL(string: "https://github.com/PIE-xu/WCDuoGlass")!)
+                    Link(GL("WBDuoGlass · 作者 QQ1828848182"), destination: URL(string: "https://github.com/QQ1828848182/WBDuoGlass")!)
+                    Link(GL("WQ Files · hotd0g 接入参考"), destination: URL(string: "https://github.com/kolbicz/WQFiles")!)
+                    Link(GL("hotd0g · 作者 Simon Münch (lostfnm)"), destination: URL(string: "https://github.com/lostfnm/hotd0g")!)
+                    Link(GL("GlassForSlabs · 小红书/企业微信/大众点评/YouTube 移植来源"), destination: URL(string: "https://github.com/VincentGan260/GlassForSlabs")!)
+                    Link(GL("LiquidGlassHelper · 微博反向键参考"), destination: URL(string: "https://github.com/zhosix/LiquidGlassHelper")!)
+                    Text(GL("GPL-3.0-or-later。微博实验键来自作者 QQ1828848182 的 WBDuoGlass 仓库。worse_query 原样保留；hotd0g 接入适配自 WQ Files。源代码与本版 IPA 一同提供。"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }.navigationTitle(GL("关于")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(GL("完成")) { showAbout = false } } }
+        }
+    }
+}
