@@ -1,6 +1,6 @@
 {
-  "version": 17,
-  "announcement": "圣诞快乐 🎄🎄🎄 热更新 v17：节日/公告弹窗带10秒倒计时、分组默认全收起、积雪改薄。QQ/淘宝系统底栏仍需 iOS 27。",
+  "version": 18,
+  "announcement": "圣诞快乐 🎄🎄🎄 热更新 v18：小红书液态玻璃需 iOS 27.1+，iOS 26 写入校验成功界面也不会变；QQ/淘宝系统底栏仍需 iOS 27。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -144,8 +144,8 @@
     "heroSubtitle": "为熟悉的应用，开启液态玻璃",
     "showHero": true,
     "showNotice": true,
-    "noticeTitle": "先看：QQ要iOS27 · 多开签名不认",
-    "noticeText": "QQ 9.3.95 需要 iOS 27 或更高版本，iOS 26 上开启了界面也不会变。多开副本改了 Bundle ID，hotd0g 被系统切断属正常，主包没坏；系统 Solarium 请用 Bundle ID 与签名标识一致的那一份打开。操作前先退出目标 App。",
+    "noticeTitle": "先看：小红书要iOS27.1 · QQ要iOS27",
+    "noticeText": "小红书 9.58+ 液态玻璃要求 iOS 27.1+ 且判定为折叠屏；iOS 26 上折叠机型和开关写进去、校验成功，官方版界面也不会变，不是没写成功。QQ 9.3.95 需要 iOS 27 或更高版本，iOS 26 上开启了界面也不会变。多开副本改了 Bundle ID，hotd0g 被系统切断属正常，主包没坏；系统 Solarium 请用 Bundle ID 与签名标识一致的那一份打开。操作前先退出目标 App。",
     "groups": [
       {
         "id": "verified",
@@ -181,7 +181,13 @@
     "hiddenBundleIDs": [],
     "pinnedBundleIDs": [],
     "moduleOrder": [],
-    "moduleOverrides": {},
+    "moduleOverrides": {
+      "com.xingin.discover": {
+        "subtitle": "需 iOS 27.1+，iOS 26 写入不显示",
+        "capabilities": ["直板优化/全局版", "需 iOS 27.1+"],
+        "visible": true
+      }
+    },
     "showAnnouncementOnHome": true,
     "footerText": "玻璃助手 · 作者 Tong · 微信 CintaLt",
     "festivalEnabled": true,
