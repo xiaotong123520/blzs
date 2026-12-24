@@ -129,7 +129,7 @@ jobs:
               with zipfile.ZipFile(output) as archive:
                   assert archive.testzip() is None
                   info = plistlib.loads(archive.read('Payload/QQGlassHelper.app/Info.plist'))
-                  assert info['CFBundleIdentifier'] == 'com.ssdsl.qqglasshelper', info['CFBundleIdentifier']
+                  assert info['CFBundleIdentifier'] == 'app.lion7543.sunset456', info['CFBundleIdentifier']
                   assert info['CFBundleShortVersionString'] == version, info['CFBundleShortVersionString']
               print(output)
           PY
