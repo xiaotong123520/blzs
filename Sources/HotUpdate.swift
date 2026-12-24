@@ -37,6 +37,9 @@ struct RemoteConfig: Codable {
         var noticeTitle: String?
         var noticeText: String?
         var footerText: String?
+        var festivalEnabled: Bool?
+        var festivalStart: String? // "12-24"
+        var festivalEnd: String?   // "12-26"
         var groups: [GroupConfig]?
         var featuredBundleIDs: [String]?
         var hiddenBundleIDs: [String]?

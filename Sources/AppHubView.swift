@@ -40,8 +40,8 @@ struct AppHubView: View {
                 }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
             }
             .background(GlassBackground(tint: GlassStyle.qqBlue))
-            .overlay { if snowEnabled { SnowfallView() } }
-            .alert(GL("平安夜快乐 🎄"), isPresented: $showChristmas) {
+            .overlay { if snowEnabled && FestivalWindow.isActive(hot.ui) { SnowfallView() } }
+            .alert(GL("平安夜快乐"), isPresented: $showChristmas) {
                 Button(GL("好")) {}
             } message: { Text(GL("玻璃助手 · 作者 Tong · 微信 CintaLt")) }
             .navigationTitle(hot.ui?.appTitle ?? GL("玻璃助手"))
@@ -69,7 +69,7 @@ struct AppHubView: View {
             .task {
                 let cal = Calendar.current; let now = Date()
                 let m = cal.component(.month, from: now); let d = cal.component(.day, from: now)
-                let key = "christmasShown-\(cal.component(.year, from: now))-\(m)-\(d)"
+                let key = "christmasShownOnce"
                 if m == 12 && (d == 24 || d == 25) && !UserDefaults.standard.bool(forKey: key) {
                     UserDefaults.standard.set(true, forKey: key); showChristmas = true
                 }

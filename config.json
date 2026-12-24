@@ -1,6 +1,6 @@
 {
   "version": 15,
-  "announcement": "平安夜快乐 🎄 热更新 v15：底部作者已加上。QQ/淘宝系统底栏仍需 iOS 27。",
+  "announcement": "平安夜快乐。热更新 v15：底部作者已加上。QQ/淘宝系统底栏仍需 iOS 27。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -183,7 +183,10 @@
     "moduleOrder": [],
     "moduleOverrides": {},
     "showAnnouncementOnHome": true,
-    "footerText": "玻璃助手 · 作者 Tong · 微信 CintaLt"
+    "footerText": "玻璃助手 · 作者 Tong · 微信 CintaLt",
+    "festivalEnabled": true,
+    "festivalStart": "12-24",
+    "festivalEnd": "12-26"
   },
   "author": {
     "name": "Tong",

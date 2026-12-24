@@ -485,27 +485,44 @@ struct ProbeAppDetailView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
             } else {
-                ForEach(scan.hits) { hit in
+                ForEach(sortedHits(scan.hits)) { hit in
                     hitRow(hit)
-                    if hit.id != scan.hits.last?.id { Divider() }
+                    if hit.id != sortedHits(scan.hits).last?.id { Divider() }
                 }
             }
         }
     }
 
+    // NEAB：网易云实验名关键词置顶标红、只读、不展示账号类值
+    private var isNEAB: Bool { app.bundleID == "com.netease.cloudmusic" }
+    private func isExperimentName(_ hit: ProbeHit) -> Bool {
+        let k = hit.displayKeyPath.lowercased()
+        return ["liquid", "glass", "solarium", "duo", "redesign", "tabbar", "tab_bar", "experiment", "_ab", "abtest", "ios26", "ios27"].contains { k.contains($0) }
+    }
+    private func sortedHits(_ hits: [ProbeHit]) -> [ProbeHit] {
+        guard isNEAB else { return hits }
+        return hits.sorted { isExperimentName($0) && !isExperimentName($1) }
+    }
+    private func maskedPreview(_ hit: ProbeHit) -> String {
+        guard isNEAB else { return hit.preview }
+        let v = hit.preview
+        if v.contains("@") || v.filter(\.isNumber).count >= 8 { return "（已隐藏）" }
+        return v
+    }
     private func hitRow(_ hit: ProbeHit) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(hit.displayKeyPath).font(.footnote.weight(.semibold).monospaced())
+                        .foregroundStyle(isNEAB && isExperimentName(hit) ? Color.red : Color.primary)
                         .textSelection(.enabled)
                     Text(hit.relativePath).font(.caption2.monospaced()).foregroundStyle(.secondary)
                         .textSelection(.enabled)
-                    Text(GL("\(hit.kind.label) · 当前值 \(hit.preview)"))
+                    Text(GL("\(hit.kind.label) · 当前值 \(maskedPreview(hit))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                if hit.isWritable, let value = hit.boolValue {
+                if !isNEAB, hit.isWritable, let value = hit.boolValue {
                     Toggle("", isOn: Binding(
                         get: { value },
                         set: { _ in Task { await model.toggle(app: app, hit: hit) } }
