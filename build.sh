@@ -2,7 +2,7 @@
 set -euo pipefail
 project_root="$(cd "$(dirname "$0")" && pwd)"
 build_root="${QQGLASS_BUILD_ROOT:-$project_root/.build}"
-output_path="${QQGLASS_IPA_OUTPUT:-$project_root/dist/GlassAssistant-2.3.0.ipa}"
+output_path="${QQGLASS_IPA_OUTPUT:-$project_root/dist/GlassAssistant-2.3.1.ipa}"
 mkdir -p "$build_root" "$(dirname "$output_path")"
 cd "$project_root"
 xcodegen generate
