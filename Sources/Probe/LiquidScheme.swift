@@ -37,6 +37,7 @@ enum LiquidScheme {
                     "music_liquid_glass", "now_playing_glass", "playback_bar_glass"]
         }
         out += patternKeys(bundle: bundle)
+        out += vendorKeys(bundle: bundle)
         var seen = Set<String>()
         return out.filter { !ProbeStore.isConflictKey($0) && seen.insert($0).inserted }
     }
@@ -64,6 +65,27 @@ enum LiquidScheme {
             out += ["ios_\(token)_liquid_glass_adapter", "ios_\(token)_liquid_glass_enable",
                     "\(token).liquid_glass.enabled", "\(token)_home_liquid_glass",
                     "enable_\(token)_home_liquid_glass"]
+        }
+        return out
+    }
+
+    /// 软件商自己适配代码的命名规律推导：
+    /// 腾讯 clicfg_/UnitedConfig、字节 AWEStorage/ab、Meta mc_overrides、
+    /// 阿里 orange、XHS ios_*_adapter、Google coldConfig、点评 enable_home_*。
+    /// 只推导键名模板，不抄软件商代码。
+    static func vendorKeys(bundle: String) -> [String] {
+        var out = [
+            "enableLiquidGlass", "isLiquidGlassEnabled", "useLiquidGlass",
+            "enableGlassEffect", "liquidGlassEnable", "glassEffectEnabled",
+            "mc_liquid_glass_enabled", "mobileconfig_liquid_glass",
+            "cold_config_liquid_glass", "coldConfigLiquidGlass",
+            "orange_liquid_glass_enabled", "ab_liquid_glass", "awe_liquid_glass_enabled",
+            "united_config_liquid_glass", "clicfg_liquid_glass",
+            "ios26_liquid_glass_adapter_enable", "ios27_liquid_glass_adapter_enable"
+        ]
+        for token in brandTokens(bundle) {
+            out += ["\(token).liquid_glass", "\(token).glass.enabled",
+                    "com.\(token).liquid_glass_enabled", "\(token)_clicfg_liquid_glass_enabled"]
         }
         return out
     }
