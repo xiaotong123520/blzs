@@ -81,6 +81,31 @@ struct ChristmasHatView: View {
                             cornerRadius: h * 0.13)
             brimCtx.fill(brim, with: .color(.white))
             brimCtx.stroke(brim, with: .color(.black.opacity(0.06)), lineWidth: 0.5)
+            // 帽顶小雪堆
+            var pile = Path()
+            pile.move(to: CGPoint(x: w * 0.30, y: h * 0.20))
+            pile.addQuadCurve(to: CGPoint(x: w * 0.52, y: h * 0.05),
+                              control: CGPoint(x: w * 0.38, y: h * 0.02))
+            pile.addQuadCurve(to: CGPoint(x: w * 0.68, y: h * 0.16),
+                              control: CGPoint(x: w * 0.62, y: h * 0.04))
+            pile.addQuadCurve(to: CGPoint(x: w * 0.30, y: h * 0.20),
+                              control: CGPoint(x: w * 0.50, y: h * 0.26))
+            pile.closeSubpath()
+            ctx.fill(pile, with: .color(.white.opacity(0.95)))
+            // 冬青叶 + 红果：帽檐左上方自绘
+            for (angle, dx, dy) in [(-32.0, 0.16, 0.66), (18.0, 0.24, 0.62)] {
+                var leafCtx = ctx
+                leafCtx.translateBy(x: w * dx, y: h * dy)
+                leafCtx.rotate(by: .degrees(angle))
+                let leaf = Path(ellipseIn: CGRect(x: -w * 0.13, y: -h * 0.055,
+                                                  width: w * 0.26, height: h * 0.11))
+                leafCtx.fill(leaf, with: .color(Color(red: 0.10, green: 0.42, blue: 0.20)))
+            }
+            for (dx, dy) in [(0.20, 0.68), (0.26, 0.72), (0.21, 0.75)] {
+                let r = w * 0.045
+                ctx.fill(Path(ellipseIn: CGRect(x: w * dx - r, y: h * dy - r, width: r * 2, height: r * 2)),
+                         with: .color(Color(red: 0.80, green: 0.08, blue: 0.12)))
+            }
             // 白球：挂在垂下的帽尖上，更大、更靠右探出
             let pomR = w * 0.17
             let pom = Path(ellipseIn: CGRect(x: w * 0.94 - pomR, y: h * 0.46 - pomR,
@@ -92,6 +117,35 @@ struct ChristmasHatView: View {
         .frame(width: size, height: size)
         .rotationEffect(.degrees(-14))
         .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
+        .allowsHitTesting(false)
+    }
+}
+
+// 卡片顶部积雪：白色波浪雪堆，自行绘制，随下雪开关与节日窗口显示（调用处控制）。
+struct SnowCapView: View {
+    var body: some View {
+        Canvas { ctx, s in
+            let w = s.width, h = s.height
+            var snow = Path()
+            snow.move(to: CGPoint(x: w * 0.04, y: h * 0.95))
+            snow.addQuadCurve(to: CGPoint(x: w * 0.22, y: h * 0.30),
+                              control: CGPoint(x: w * 0.10, y: h * 0.05))
+            snow.addQuadCurve(to: CGPoint(x: w * 0.42, y: h * 0.55),
+                              control: CGPoint(x: w * 0.32, y: h * 0.95))
+            snow.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.22),
+                              control: CGPoint(x: w * 0.52, y: h * 0.02))
+            snow.addQuadCurve(to: CGPoint(x: w * 0.80, y: h * 0.58),
+                              control: CGPoint(x: w * 0.72, y: h * 0.90))
+            snow.addQuadCurve(to: CGPoint(x: w * 0.96, y: h * 0.95),
+                              control: CGPoint(x: w * 0.90, y: h * 0.25))
+            snow.closeSubpath()
+            ctx.fill(snow, with: .linearGradient(
+                Gradient(colors: [.white, Color(red: 0.90, green: 0.93, blue: 0.97)]),
+                startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
+        }
+        .frame(height: 16)
+        .padding(.horizontal, 10)
+        .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
         .allowsHitTesting(false)
     }
 }

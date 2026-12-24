@@ -255,6 +255,7 @@ struct QQModuleView: View {
 }
 
 struct GlassCard<Content: View>: View {
+    @AppStorage("snowEnabled") private var snowEnabled = true
     @ObservedObject private var languageSettings = AppLanguageSettings.shared
     @ViewBuilder var content: Content
     var body: some View {
@@ -262,6 +263,11 @@ struct GlassCard<Content: View>: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground).opacity(0.94), in: RoundedRectangle(cornerRadius: 25))
             .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.25), lineWidth: 1))
+            .overlay(alignment: .top) {
+                if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) {
+                    SnowCapView().offset(y: -5)
+                }
+            }
             .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)
     }
 }
