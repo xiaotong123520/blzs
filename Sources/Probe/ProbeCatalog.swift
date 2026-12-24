@@ -71,7 +71,7 @@ enum ProbeCatalog {
         ("YouTube","com.google.ios.youtube")
     ].map { ProbeApp(name: $0.0, bundleID: $0.1, bundleIDSource: .publicList, priority: .high,
                      scanHint: "已验证正式键见首页模块；此处强行写入实验候选键") }
-    static var allApps: [ProbeApp] { verifiedApps + apps }
+    static var allApps: [ProbeApp] { verifiedApps + apps + HotUpdateStore.shared.extraProbeApps }
     static let apps: [ProbeApp] = [
         ProbeApp(name: "抖音", bundleID: "com.ss.iphone.ugc.Aweme", bundleIDSource: .publicList,
                  priority: .high,
