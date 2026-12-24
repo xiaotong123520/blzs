@@ -31,7 +31,21 @@ enum SolariumStore {
         var method: NSString?
         let handle = WCGrantAccess(preferencesDir, &method)
         guard handle >= 0 else {
-            throw issue(GL("无法访问系统偏好目录，请检查连接与签名设置（需 hotd0g 路由）。\n") + (method as String? ?? ""))
+            // 人话原因：系统偏好目录不在任何 App 容器里，worse_query 给不了
+            // token 是正常的（no token 不是 worse_query 坏了）；这条路只能靠
+            // hotd0g。hotd0g 签名不认时选书签也救不了，必须重签保持原
+            // Bundle ID 与原 App Groups；载体缺失时才去选“我的 iPhone”文件夹。
+            let identity = GlassSandboxEnvironment()["hotdogIdentityProblem"] as? String ?? ""
+            var text = GL("系统 Solarium 开不了：它要写系统偏好目录，这个目录不在 App 容器里，worse_query 给不了权限（日志里的 no token 是正常的，其它 App 功能不受影响），只能靠 hotd0g。")
+            if !identity.isEmpty {
+                text += "\n" + identity
+            } else {
+                text += GL("\n可行路径：到任一 App 的“连接与签名设置”里，在 hotd0g 本地载体选择“我的 iPhone”下的文件夹（FileProvider 书签），再回来重试；若仍失败，重签时保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID。")
+            }
+            if let detail = method as String?, !detail.isEmpty {
+                text += "\n" + GL("技术细节：") + detail
+            }
+            throw issue(text)
         }
         defer { WCReleaseAccess(handle) }
         return try operation()
@@ -141,7 +155,7 @@ struct SolariumModuleView: View {
                     set: { value in Task { await model.setEnabled(value) } }
                 ))
                 .disabled(model.busy)
-                Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。"))
+                Text(GL("写入全局偏好三键，跳过 SDK 版本、开发者退出与硬件门控。全局影响所有 App，只对系统标准组件有效，自绘底栏无效。重启或注销后生效。此功能只能靠 hotd0g（worse_query 给不了系统目录权限）；hotd0g 签名不认时需重签保持原 Bundle ID 与原 App Groups。"))
                     .font(.footnote).foregroundStyle(.secondary)
                 Text(GL("三键出处：huami1314/Facet 与 Mikasa-san/Samae（均为 GPL-3.0）逐键一致；本模块为自写实现，未真机验证。开启前自动备份原值，关闭即还原。"))
                     .font(.footnote).foregroundStyle(.secondary)

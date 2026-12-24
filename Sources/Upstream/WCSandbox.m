@@ -294,6 +294,15 @@ int64_t WCGrantAccess(NSString *path, NSString **method) {
     NSString *group = WCResolvedAppGroup();
     WCSandboxGrantPlan plan = WCSandboxPlanGrant(route, worseQueryAvailable);
     NSMutableArray<NSString *> *attempts = [NSMutableArray array];
+    // hotd0g 签名不认已锁定时直接跳过它：worse_query 优先照常走，
+    // 不再每次授权都去撞 XPC 刷日志，也不阻塞其它功能。
+    NSString *identityProblem = wq_hotdog_identity_problem();
+    if (identityProblem.length) {
+        plan.hotdogEnabled = NO;
+        plan.hotdogFirst = NO;
+        plan.hotdogFallback = NO;
+        [attempts addObject:@"hotd0g 已标记不可用（签名不认，本次运行不再重试；重签请保持原 Bundle ID 与原 App Groups）"];
+    }
 
     if (plan.hotdogFirst) {
         NSString *detail = nil;
@@ -338,7 +347,16 @@ int64_t WCGrantAccess(NSString *path, NSString **method) {
 
     NSString *combined = [attempts componentsJoinedByString:@"; "];
     if (method) *method = combined.length ? combined : @"no access route available";
-    WCSandboxLog(@"grant failed for %@: %@", path, method ? *method : combined);
+    // 同一路径反复失败只记一次，避免 Solarium 等入口把日志刷满。
+    static NSMutableSet<NSString *> *loggedGrantFailures;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ loggedGrantFailures = [NSMutableSet set]; });
+    @synchronized (loggedGrantFailures) {
+        if (![loggedGrantFailures containsObject:path]) {
+            [loggedGrantFailures addObject:path];
+            WCSandboxLog(@"grant failed for %@: %@", path, method ? *method : combined);
+        }
+    }
     return -1;
 }
 
@@ -373,6 +391,7 @@ NSDictionary<NSString *, id> *WCSandboxEnvironment(void) {
         @"hotdogAllowed": @(hotdogAllowed),
         @"hotdogCarrier": @(carrierReady),
         @"hotdogStatus": hotdogStatus,
+        @"hotdogIdentityProblem": wq_hotdog_identity_problem() ?: @"",
     };
 }
 

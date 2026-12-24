@@ -109,6 +109,12 @@ static BOOL gHDServiceRefused;
 // Why siriactionsd refuses WQ Files, when the signature is the reason (see
 // wq_hd_identity_check); nil when it isn't, or not checked yet.
 static NSString *gHDIdentityProblem;
+// 签名身份不认（4097 且 identity check 有结论）是重签才能解决的问题，
+// 本次运行内锁定停用：不再反复连接刷日志，worse_query 照常优先。
+// 切换访问方式（wq_hotdog_reset）或重装后才重新检测。
+static BOOL gHDIdentityLatched;
+static BOOL gHDXPCFailureLogged;
+static BOOL gHDIdentityLogged;
 static BOOL gHDCarrierSearched;
 static NSData *gCarrierBM;
 static NSString *gCarrierBlob;
@@ -905,6 +911,9 @@ void wq_hotdog_reset(void)
     gHDConnected = NO;
     gHDServiceRefused = NO;
     gHDIdentityProblem = nil;
+    gHDIdentityLatched = NO;
+    gHDXPCFailureLogged = NO;
+    gHDIdentityLogged = NO;
     gHDLastConnectFailure = 0;
     gHDLastCarrierAttempt = 0;
     gCarrierBM = nil;
@@ -997,15 +1006,18 @@ static NSString *wq_hd_identity_check(void)
     // Only WQ Files' own record can be asked for; another ID is a mismatch
     // whatever LaunchServices says about it.
     int record = seen.length && [seen isEqualToString:installed] ? wq_hd_ls_record_exists(seen) : -1;
-    WCSandboxLog(GLText(@"hotdog: the Siri Shortcuts service identifies 玻璃助手 as \"%@\" (from %@), installed as \"%@\"; LaunchServices record: %@"),
-           seen ?: @"(nothing)",
-           appID.length ? [NSString stringWithFormat:@"application-identifier %@", appID]
-                        : signing.length ? @"the signing identifier" : @"neither application-identifier nor signing identifier",
-           installed, record == 1 ? @"yes" : record == 0 ? @"no" : @"unknown");
+    if (!gHDIdentityLogged) {
+        gHDIdentityLogged = YES;
+        WCSandboxLog(GLText(@"hotdog: the Siri Shortcuts service identifies 玻璃助手 as \"%@\" (from %@), installed as \"%@\"; LaunchServices record: %@"),
+               seen ?: @"(nothing)",
+               appID.length ? [NSString stringWithFormat:@"application-identifier %@", appID]
+                            : signing.length ? @"the signing identifier" : @"neither application-identifier nor signing identifier",
+               installed, record == 1 ? @"yes" : record == 0 ? @"no" : @"unknown");
+    }
     if (!seen.length)
         return GLText(@"Siri 快捷指令服务只响应能识别身份的 App；玻璃助手的签名同时缺少 application-identifier 和签名标识。请换一种签名工具重新签名安装。");
     if (installed.length && ![seen isEqualToString:installed])
-        return [NSString stringWithFormat:GLText(@"Siri 快捷指令服务只响应已安装的 App。签名把玻璃助手标识为“%@”，但实际安装为“%@”。请重新签名，让应用标识与 Bundle ID 一致（iOS 会将其视为新 App，请先导出备份）。"), seen, installed];
+        return [NSString stringWithFormat:GLText(@"Siri 快捷指令服务只响应已安装的 App。签名把玻璃助手标识为“%@”，但实际安装为“%@”。请重新签名并保持原 Bundle ID 与原 App Groups，不要让签名工具改 ID；让应用标识与 Bundle ID 一致（iOS 会将其视为新 App，请先导出备份）。hotd0g 已标记不可用，本次运行不再重试；worse_query 可用时其它功能不受影响。"), seen, installed];
     if (!appID.length)
         return GLText(@"Siri 快捷指令服务切断了连接，当前签名没有 application-identifier。请使用能写入应用标识和描述文件的侧载工具重新签名安装。");
     if (record == 0)
@@ -1085,7 +1097,12 @@ static BOOL wq_hd_probe_connection(BOOL useLocalProtocol, NSData *selfBM,
     // and "nil" was then taken to mean the current one.
     const void *identity = (__bridge const void *)(id)conn;
     [conn setInterruptionHandler:^{
-        WCSandboxLog(@"hotdog: VoiceShortcuts XPC interrupted");
+        NSRecursiveLock *logLock = wq_hd_lock();
+        [logLock lock];
+        BOOL shouldLog = !gHDXPCFailureLogged;
+        gHDXPCFailureLogged = YES;
+        [logLock unlock];
+        if (shouldLog) WCSandboxLog(@"hotdog: VoiceShortcuts XPC interrupted（后续同类失败不再刷日志）");
     }];
     [conn setInvalidationHandler:^{
         NSRecursiveLock *lock = wq_hd_lock();
@@ -1095,8 +1112,10 @@ static BOOL wq_hd_probe_connection(BOOL useLocalProtocol, NSData *selfBM,
             gConnection = nil;
             gHDConnected = NO;
         }
+        BOOL shouldLog = !gHDXPCFailureLogged;
+        gHDXPCFailureLogged = YES;
         [lock unlock];
-        WCSandboxLog(@"hotdog: VoiceShortcuts XPC invalidated");
+        if (shouldLog) WCSandboxLog(@"hotdog: VoiceShortcuts XPC invalidated（后续同类失败不再刷日志）");
     }];
     [conn resume];
 
@@ -1145,6 +1164,12 @@ static BOOL wq_hd_connect(NSString **outError)
     if (gHDConnected && gConnection && gProxy) {
         [lock unlock];
         return YES;
+    }
+    if (gHDIdentityLatched) {
+        NSString *problem = gHDIdentityProblem;
+        [lock unlock];
+        if (outError) *outError = problem ?: @"hotd0g 已标记不可用（签名不认），本次运行不再重试";
+        return NO;
     }
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (gHDLastConnectFailure && now - gHDLastConnectFailure < kWQHDConnectRetry) {
@@ -1206,6 +1231,11 @@ static BOOL wq_hd_connect(NSString **outError)
         gHDConnected = NO;
         gHDServiceRefused = refused;
         gHDIdentityProblem = identity;
+        if (identity) {
+            // 签名身份问题重试多少次都一样：锁定停用，只留人话提示。
+            gHDIdentityLatched = YES;
+            wq_hd_set_status([@"hotd0g 不可用（签名不认，已停用不再重试）：" stringByAppendingString:identity]);
+        }
         [lock unlock];
         return NO;
     }
@@ -1215,6 +1245,8 @@ static BOOL wq_hd_connect(NSString **outError)
     gProxy = proxy;
     gHDServiceRefused = NO;
     gHDIdentityProblem = nil;
+    gHDIdentityLatched = NO;
+    gHDXPCFailureLogged = NO;
     gHDConnected = YES;
     gHDLastConnectFailure = 0;
     [lock unlock];
@@ -1561,6 +1593,10 @@ WQHotdogServiceState wq_hotdog_probe_service(NSTimeInterval *seconds, NSString *
 {
     if (seconds) *seconds = 0;
     if (detail) *detail = nil;
+    if (gHDIdentityLatched) {
+        if (detail) *detail = gHDIdentityProblem ?: @"hotd0g 已标记不可用（签名不认）";
+        return WQHotdogServiceNotRunning;
+    }
     wq_hd_load_frameworks();
     NSData *selfBM = nil;
     if (!wq_hd_bookmark_for(NSTemporaryDirectory() ?: NSHomeDirectory(), &selfBM, NULL) || !selfBM.length) {

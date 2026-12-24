@@ -18,6 +18,7 @@ private struct SandboxEnvironmentSnapshot: Sendable {
     let hotdogAllowed: Bool
     let hotdogCarrier: Bool
     let hotdogStatus: String
+    let hotdogIdentityProblem: String
     let route: Int
 
     init(_ raw: [String: Any]) {
@@ -31,6 +32,7 @@ private struct SandboxEnvironmentSnapshot: Sendable {
         hotdogAllowed = raw["hotdogAllowed"] as? Bool ?? true
         hotdogCarrier = raw["hotdogCarrier"] as? Bool ?? false
         hotdogStatus = raw["hotdogStatus"] as? String ?? GL("尚未检测")
+        hotdogIdentityProblem = raw["hotdogIdentityProblem"] as? String ?? ""
         route = raw["route"] as? Int ?? 0
     }
 }
@@ -64,6 +66,7 @@ final class SandboxAccessModel: ObservableObject {
     @Published var hotdogAllowed = true
     @Published var hotdogCarrier = false
     @Published var hotdogStatus = GL("尚未检测")
+    @Published var hotdogIdentityProblem = ""
     @Published var testing = false
     @Published var testMessage = ""
     @Published var testFailed = false
@@ -96,6 +99,7 @@ final class SandboxAccessModel: ObservableObject {
     }
 
     var carrierText: String {
+        if !hotdogIdentityProblem.isEmpty { return GL("签名不认，已停用（worse_query 照常）") }
         if !hotdogAllowed { return GL("当前访问方式禁用了 hotd0g") }
         return hotdogCarrier ? GL("已就绪") : GL("未找到，请在下方选择文件夹")
     }
@@ -122,6 +126,7 @@ final class SandboxAccessModel: ObservableObject {
         hotdogAllowed = snapshot.hotdogAllowed
         hotdogCarrier = snapshot.hotdogCarrier
         hotdogStatus = snapshot.hotdogStatus
+        hotdogIdentityProblem = snapshot.hotdogIdentityProblem
         route = snapshot.route
         var options = [
             SandboxRouteOption(id: 0, title: "自动"),
@@ -213,7 +218,11 @@ struct SandboxAccessSection: View {
                     .textSelection(.enabled)
             }
             LabeledContent("hotd0g", value: state.carrierText)
-                .foregroundStyle(state.hotdogAllowed && state.hotdogCarrier ? Color.green : Color.secondary)
+                .foregroundStyle(state.hotdogIdentityProblem.isEmpty && state.hotdogAllowed && state.hotdogCarrier ? Color.green : Color.secondary)
+            if !state.hotdogIdentityProblem.isEmpty {
+                Text(state.hotdogIdentityProblem)
+                    .font(.footnote).foregroundStyle(.orange)
+            }
         }
 
         Section(GL("hotd0g 本地载体")) {

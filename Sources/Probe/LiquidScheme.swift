@@ -13,8 +13,8 @@ enum LiquidScheme {
     ]
     /// 开关后缀/前缀组合
     static func variants(_ stem: String) -> [String] {
-        [stem, "\(stem)_enabled", "\(stem)Enabled", "enable_\(stem)",
-         "\(stem)_enable", "is_\(stem)_enabled", "\(stem)_on", "use_\(stem)"]
+        // 收紧：只留最常见四种变体，避免候选键膨胀（曾叠加到 187 键）。
+        [stem, "\(stem)_enabled", "\(stem)Enabled", "enable_\(stem)"]
     }
     /// 从 Bundle ID 提取品牌词，如 com.netease.cloudmusic -> netease/cloudmusic
     static func brandTokens(_ bundle: String) -> [String] {

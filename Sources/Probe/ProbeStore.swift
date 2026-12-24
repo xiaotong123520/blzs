@@ -950,12 +950,21 @@ struct ProbeStore {
     /// （tabbar/redesign/adaptive/new_ui/solarium/com.apple.SwiftUI.*），
     /// 只写纯 liquid_glass/glass/duo/foldable 命名键，避免玻璃底栏盖住
     /// 悬浮播放栏、底栏按钮点不开。没有公开代码的软件也用这套自写方案适配。
+    /// 实验写入键数上限：真机曾一次写 187 键，太多没必要且增加副作用面。
+    /// 远程热更新方案键排最前保证生效，其后内置纯命名键与自写方案补齐到上限。
+    static let experimentKeyLimit = 40
     static func experimentKeys(for bundle: String) -> [String] {
-        // 内置候选键 + 热更新 config 远程方案键（网易云等未实现液态靠改
-        // config.json 更新方案，不用发新包）；冲突键一律过滤、去重保序。
         var seen = Set<String>()
-        return (experimentCandidateKeys + LiquidScheme.keys(for: bundle) + HotUpdateStore.shared.remoteKeys(for: bundle))
+        let ordered = (HotUpdateStore.shared.remoteKeys(for: bundle)
+            + experimentCandidateKeys + LiquidScheme.keys(for: bundle))
             .filter { !isConflictKey($0) && seen.insert($0).inserted }
+        return Array(ordered.prefix(experimentKeyLimit))
+    }
+    /// 全部实验生成键（不截断），供底部播放栏修复时精确识别“我们写过的冲突键”，
+    /// 不误删 App 自己的键。
+    static func allExperimentGeneratedKeys(for bundle: String) -> Set<String> {
+        Set(experimentCandidateKeys + LiquidScheme.keys(for: bundle)
+            + HotUpdateStore.shared.remoteKeys(for: bundle))
     }
 
     /// 定点修复底部播放栏点不开：只删冲突键，保留其它实验键，不做整文件还原。
@@ -972,7 +981,8 @@ struct ProbeStore {
                   var dictionary = parsed as? [String: Any] else {
                 return GL("未找到偏好文件，无冲突键可修。若仍点不开，请关系统 Solarium 全局开关后重开 \(app.name)。")
             }
-            let removed = dictionary.keys.filter { Self.experimentCandidateKeys.contains($0) && Self.isConflictKey($0) }
+            let generated = Self.allExperimentGeneratedKeys(for: bundle)
+            let removed = dictionary.keys.filter { generated.contains($0) && Self.isConflictKey($0) }
             guard !removed.isEmpty else {
                 return GL("偏好里没有冲突键。若仍点不开，多半是系统 Solarium 全局开关的玻璃底栏盖住播放栏，请关掉它后完全退出并重开 \(app.name)。")
             }
@@ -986,7 +996,7 @@ struct ProbeStore {
                 try write(output, to: target, attributes: attributes)
                 let readback = try readFile(target, limit: Self.writeFileSizeLimit)
                 guard let reparsed = try PropertyListSerialization.propertyList(from: readback, format: nil) as? [String: Any],
-                      !reparsed.keys.contains(where: { Self.experimentCandidateKeys.contains($0) && Self.isConflictKey($0) }) else {
+                      !reparsed.keys.contains(where: { generated.contains($0) && Self.isConflictKey($0) }) else {
                     throw issue(GL("修复回读不一致。"))
                 }
             } catch {
