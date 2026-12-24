@@ -265,7 +265,7 @@ struct GlassCard<Content: View>: View {
             .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.25), lineWidth: 1))
             .overlay(alignment: .top) {
                 if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) {
-                    SnowCapView().offset(y: -5)
+                    SnowCapView().offset(y: -14)
                 }
             }
             .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)

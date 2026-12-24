@@ -91,7 +91,7 @@ struct ChristmasHatView: View {
             pile.addQuadCurve(to: CGPoint(x: w * 0.30, y: h * 0.20),
                               control: CGPoint(x: w * 0.50, y: h * 0.26))
             pile.closeSubpath()
-            ctx.fill(pile, with: .color(.white.opacity(0.95)))
+            ctx.fill(pile, with: .color(.white))
             // 冬青叶 + 红果：帽檐左上方自绘
             for (angle, dx, dy) in [(-32.0, 0.16, 0.66), (18.0, 0.24, 0.62)] {
                 var leafCtx = ctx
@@ -121,32 +121,110 @@ struct ChristmasHatView: View {
     }
 }
 
-// 卡片顶部积雪：白色波浪雪堆，自行绘制，随下雪开关与节日窗口显示（调用处控制）。
+// 卡片顶部积雪：加厚不透明波浪雪堆 + 雪点，自行绘制，随下雪开关与节日窗口显示（调用处控制）。
+// 落雪雪点飘到卡片顶后停留一会儿再淡出，循环往复；减弱动态/低电量时只留静态积雪。
 struct SnowCapView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // 落点雪点：横向位置、停留高度、周期、相位、大小（种子固定，每张卡一致不乱跳）
+    private struct Landing { let x: Double; let landY: Double; let cycle: Double; let phase: Double; let r: Double }
+    private let landings: [Landing] = (0..<16).map { i in
+        var rng = SeededRNG(seed: UInt64(i &* 40503 &+ 12345))
+        return Landing(x: 0.05 + rng.next() * 0.90,
+                       landY: 0.34 + rng.next() * 0.22,
+                       cycle: 4.5 + rng.next() * 3.0,
+                       phase: rng.next(),
+                       r: 1.6 + rng.next() * 1.9)
+    }
     var body: some View {
-        Canvas { ctx, s in
-            let w = s.width, h = s.height
-            var snow = Path()
-            snow.move(to: CGPoint(x: w * 0.04, y: h * 0.95))
-            snow.addQuadCurve(to: CGPoint(x: w * 0.22, y: h * 0.30),
-                              control: CGPoint(x: w * 0.10, y: h * 0.05))
-            snow.addQuadCurve(to: CGPoint(x: w * 0.42, y: h * 0.55),
-                              control: CGPoint(x: w * 0.32, y: h * 0.95))
-            snow.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.22),
-                              control: CGPoint(x: w * 0.52, y: h * 0.02))
-            snow.addQuadCurve(to: CGPoint(x: w * 0.80, y: h * 0.58),
-                              control: CGPoint(x: w * 0.72, y: h * 0.90))
-            snow.addQuadCurve(to: CGPoint(x: w * 0.96, y: h * 0.95),
-                              control: CGPoint(x: w * 0.90, y: h * 0.25))
-            snow.closeSubpath()
-            ctx.fill(snow, with: .linearGradient(
-                Gradient(colors: [.white, Color(red: 0.90, green: 0.93, blue: 0.97)]),
-                startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
+        Group {
+            if reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled {
+                Canvas { ctx, s in drawCap(ctx, s, time: nil) }
+            } else {
+                TimelineView(.animation) { timeline in
+                    Canvas { ctx, s in
+                        drawCap(ctx, s, time: timeline.date.timeIntervalSinceReferenceDate)
+                    }
+                }
+            }
         }
-        .frame(height: 16)
-        .padding(.horizontal, 10)
-        .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+        .frame(height: 38)
+        .padding(.horizontal, 6)
+        .shadow(color: .black.opacity(0.10), radius: 3, y: 2)
         .allowsHitTesting(false)
+    }
+
+    private func capPath(w: CGFloat, h: CGFloat, lift: CGFloat) -> Path {
+        // 厚雪堆：多个波浪峰，下沿扇贝形垂边，整体压在卡片顶边上
+        var snow = Path()
+        snow.move(to: CGPoint(x: w * 0.015, y: h * 0.98 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.16, y: h * 0.52 - lift),
+                          control: CGPoint(x: w * 0.05, y: h * 0.34 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.34, y: h * 0.68 - lift),
+                          control: CGPoint(x: w * 0.25, y: h * 0.98 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.53, y: h * 0.42 - lift),
+                          control: CGPoint(x: w * 0.43, y: h * 0.28 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.70, y: h * 0.66 - lift),
+                          control: CGPoint(x: w * 0.62, y: h * 0.96 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.86, y: h * 0.48 - lift),
+                          control: CGPoint(x: w * 0.78, y: h * 0.30 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.985, y: h * 0.98 - lift),
+                          control: CGPoint(x: w * 0.95, y: h * 0.55 - lift))
+        // 下沿扇贝垂边（从右往左）
+        snow.addQuadCurve(to: CGPoint(x: w * 0.86, y: h * 0.94 - lift),
+                          control: CGPoint(x: w * 0.92, y: h * 1.06 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.70, y: h * 0.90 - lift),
+                          control: CGPoint(x: w * 0.78, y: h * 1.04 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.53, y: h * 0.95 - lift),
+                          control: CGPoint(x: w * 0.62, y: h * 1.07 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.34, y: h * 0.90 - lift),
+                          control: CGPoint(x: w * 0.44, y: h * 1.04 - lift))
+        snow.addQuadCurve(to: CGPoint(x: w * 0.16, y: h * 0.94 - lift),
+                          control: CGPoint(x: w * 0.25, y: h * 1.05 - lift))
+        snow.closeSubpath()
+        return snow
+    }
+
+    private func drawCap(_ ctx: GraphicsContext, _ s: CGSize, time: Double?) {
+        let w = s.width, h = s.height
+        // 底层阴影雪：略低一层的不透明蓝灰，给雪堆厚度
+        ctx.fill(capPath(w: w, h: h, lift: -3),
+                 with: .color(Color(red: 0.82, green: 0.88, blue: 0.95)))
+        // 主雪堆：纯白不透明
+        ctx.fill(capPath(w: w, h: h, lift: 0), with: .color(.white))
+        // 雪堆上的雪点：浅蓝小点 + 白色高光点，种子固定
+        for i in 0..<42 {
+            var rng = SeededRNG(seed: UInt64(i &* 2246822519 &+ 77))
+            let x = (0.04 + rng.next() * 0.92) * w
+            let y = (0.48 + rng.next() * 0.42) * h
+            let r = 0.9 + rng.next() * 1.5
+            let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+            ctx.fill(dot, with: .color(i % 3 == 0
+                ? Color(red: 0.78, green: 0.86, blue: 0.96)
+                : Color(red: 0.93, green: 0.96, blue: 1.0)))
+        }
+        // 落雪停留淡出：飘落（0–25%）→ 落在卡片顶停留（25–75%）→ 淡出（75–100%）
+        guard let time else { return }
+        for flake in landings {
+            let p = ((time / flake.cycle) + flake.phase).truncatingRemainder(dividingBy: 1)
+            let landY = flake.landY * h
+            let y: CGFloat
+            let opacity: Double
+            if p < 0.25 {
+                let q = p / 0.25
+                y = -4 + (landY + 4) * CGFloat(q * q * (3 - 2 * q)) // 缓入缓出落下
+                opacity = 0.95
+            } else if p < 0.75 {
+                y = landY
+                opacity = 1
+            } else {
+                y = landY
+                opacity = 1 - (p - 0.75) / 0.25
+            }
+            let x = flake.x * w + (p < 0.25 ? sin(time * 1.6 + flake.phase * 6.28) * 3 : 0)
+            let r = flake.r * (p >= 0.25 ? 1.25 : 1) // 落定后摊开一点，像积住的雪点
+            ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.75, width: r * 2, height: r * 1.5)),
+                     with: .color(.white.opacity(opacity)))
+        }
     }
 }
 
