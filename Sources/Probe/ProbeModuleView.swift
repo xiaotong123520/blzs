@@ -270,7 +270,7 @@ struct ProbeModuleView: View {
         // 所有分组都做抽屉：点标题折叠/展开，默认展开好找，搜索时强制展开。
         if !apps.isEmpty {
             let searching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let expanded = searching || (expandedGroups[title] ?? true)
+            let expanded = searching || (expandedGroups[title] ?? false) // 二级分组默认全收起，搜索时才展开
             Button {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
                     expandedGroups[title] = !expanded

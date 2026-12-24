@@ -263,12 +263,12 @@ struct GlassCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.bottom, 18).padding(.top, 24).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground).opacity(0.94), in: RoundedRectangle(cornerRadius: 25))
             .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.25), lineWidth: 1))
             .overlay(alignment: .top) {
                 if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) {
-                    SnowCapView(seed: snowSeed).offset(y: -14)
+                    SnowCapView(seed: snowSeed).offset(y: -7)
                 }
             }
             .shadow(color: Color.black.opacity(0.025), radius: 18, y: 5)

@@ -91,6 +91,22 @@ struct AppHubView: View {
                 && UserDefaults.standard.bool(forKey: christmasShownLegacyKey))
     }
 
+    /// 节日问候按日期：12-24 平安夜快乐，12-25 圣诞快乐🎄，其余节日窗口内圣诞快乐🎄。
+    private static var festivalGreeting: String {
+        let c = Calendar.current.dateComponents([.month, .day], from: Date())
+        if c.month == 12 && c.day == 24 { return GL("平安夜快乐 🎄") }
+        return GL("圣诞快乐 🎄")
+    }
+    /// 公告卡文案同步节日问候：把文案里的旧问候换成当天问候。
+    private static func festivalGreetingText(_ text: String) -> String {
+        let placeholder = "\u{0001}"
+        return text.replacingOccurrences(of: "平安夜快乐 🎄", with: placeholder)
+            .replacingOccurrences(of: "圣诞快乐 🎄", with: placeholder)
+            .replacingOccurrences(of: "平安夜快乐", with: placeholder)
+            .replacingOccurrences(of: "圣诞快乐", with: placeholder)
+            .replacingOccurrences(of: placeholder, with: festivalGreeting)
+    }
+
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4.0"
     }
@@ -102,7 +118,7 @@ struct AppHubView: View {
                     if hot.ui?.showHero ?? true { hero }
                     if hot.config?.features?.showAnnouncementOnHome ?? false,
                        let a = hot.config?.announcement {
-                        GlassCard { Text(a).font(.footnote).foregroundStyle(.secondary) }
+                        GlassCard { Text(Self.festivalGreetingText(a)).font(.footnote).foregroundStyle(.secondary) }
                     }
                     // 全部配置化：分组顺序/标题/显隐/抽屉/默认展开都走热更新 config
                     ForEach(orderedGroupConfigs, id: \.id) { cfg in
@@ -213,8 +229,8 @@ struct AppHubView: View {
             if showChristmas {
                 GlassNoticePopup(
                     systemImage: "snowflake",
-                    title: GL("平安夜快乐"),
-                    message: GL("玻璃助手 · 作者 Tong · 微信 CintaLt"),
+                    title: Self.festivalGreeting,
+                    message: GL("🎄🎄🎄\n玻璃助手 · 作者 Tong · 微信 CintaLt"),
                     buttonTitle: GL("好"),
                     countdownSeconds: 10,
                     accessibilityIdentifier: "christmasPopup",
@@ -389,8 +405,8 @@ struct AppHubView: View {
     private var orderedGroupConfigs: [RemoteConfig.GroupConfig] {
         let defaults: [RemoteConfig.GroupConfig] = [
             .init(id: "verified", title: GL("已适配"), subtitle: GL("已验证正式键"), visible: true, drawer: true, defaultExpanded: false, order: 0),
-            .init(id: "system", title: GL("系统"), subtitle: GL("全局开关"), visible: true, drawer: true, defaultExpanded: true, order: 1),
-            .init(id: "experiment", title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"), visible: true, drawer: true, defaultExpanded: true, order: 2),
+            .init(id: "system", title: GL("系统"), subtitle: GL("全局开关"), visible: true, drawer: true, defaultExpanded: false, order: 1),
+            .init(id: "experiment", title: GL("实验适配"), subtitle: GL("二级分组 · 热更新方案"), visible: true, drawer: true, defaultExpanded: false, order: 2),
         ]
         var merged = defaults
         for cfg in hot.ui?.groups ?? [] {
@@ -400,7 +416,7 @@ struct AppHubView: View {
                 if let v = cfg.subtitle { m.subtitle = v }
                 if let v = cfg.visible { m.visible = v }
                 if let v = cfg.drawer { m.drawer = v }
-                if let v = cfg.defaultExpanded { m.defaultExpanded = v }
+                m.defaultExpanded = false // Tong：所有分组默认全收起，远程配置也不展开；展开状态只在本次打开内，不记住
                 if let v = cfg.order { m.order = v }
                 merged[i] = m
             } else { merged.append(cfg) }
@@ -428,11 +444,11 @@ struct AppHubView: View {
     @ViewBuilder private func renderGroup(_ cfg: RemoteConfig.GroupConfig) -> some View {
         if let kind = groupKind(cfg.id) {
             let modules = sortedModules(kind)
-            let count = cfg.id == "experiment" ? ProbeCatalog.allApps.count : modules.count
+            let count = cfg.id == "experiment" ? ProbeCatalog.allApps.count - ProbeCatalog.verifiedApps.count : modules.count
             if cfg.drawer ?? false {
                 drawerSection(title: cfg.title ?? cfg.id, subtitle: cfg.subtitle ?? "", modules: modules,
                               count: count, expanded: Binding(
-                                get: { expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false },
+                                get: { expandedGroups[cfg.id] ?? false },
                                 set: { expandedGroups[cfg.id] = $0 }),
                               extra: { if cfg.id == "experiment" { featuredCards } })
             } else {
@@ -454,7 +470,7 @@ struct AppHubView: View {
             if cfg.drawer ?? true {
                 drawerSection(title: heading, subtitle: cfg.subtitle ?? "", modules: modules,
                               count: modules.count + probeApps.count, expanded: Binding(
-                                get: { expandedGroups[cfg.id] ?? cfg.defaultExpanded ?? false },
+                                get: { expandedGroups[cfg.id] ?? false },
                                 set: { expandedGroups[cfg.id] = $0 }),
                               extra: { probeCards(probeApps) })
             } else {
@@ -581,10 +597,10 @@ struct AppHubView: View {
     }
 
     private var hero: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             GlassModuleIcon(symbol: "square.stack.3d.up.fill", tint: GlassStyle.qqBlue)
             VStack(spacing: 8) {
-                Text(hot.ui?.heroTitle ?? GL("多一点通透")).font(.system(size: 29, weight: .bold, design: .rounded))
+                Text(hot.ui?.heroTitle ?? GL("多一点通透")).font(.system(size: 26, weight: .bold, design: .rounded))
                 Text(hot.ui?.heroSubtitle ?? GL("为熟悉的应用，开启液态玻璃"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -595,7 +611,7 @@ struct AppHubView: View {
                 Image(systemName: "arrow.uturn.backward").foregroundStyle(GlassStyle.weChatGreen)
                 Text(GL("支持恢复设置"))
             }.font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity).padding(.top, 12).padding(.bottom, 8)
+        }.frame(maxWidth: .infinity).padding(.top, 2).padding(.bottom, 0)
     }
 
     private func moduleCard(_ module: GlassAppModule) -> some View {
@@ -620,7 +636,7 @@ struct AppHubView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(hot.moduleOverride(module.id)?.title ?? GLText(module.title)).font(.system(size: 23, weight: .bold, design: .rounded)).foregroundStyle(.primary)
-                    Text(hot.moduleOverride(module.id)?.subtitle ?? (module.id == "probe.experiment-keys" ? GL("\(ProbeCatalog.allApps.count) 个 App 二级分组，强行写入适配所有软件") : GLText(module.subtitle))).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(hot.moduleOverride(module.id)?.subtitle ?? (module.id == "probe.experiment-keys" ? GL("\(ProbeCatalog.allApps.count - ProbeCatalog.verifiedApps.count) 个 App 二级分组，强行写入适配所有软件") : GLText(module.subtitle))).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)

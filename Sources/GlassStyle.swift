@@ -27,13 +27,13 @@ struct GlassModuleIcon: View {
     let tint: Color
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 26).fill(tint.opacity(0.12))
-                .frame(width: 92, height: 92).rotationEffect(.degrees(-9))
-            RoundedRectangle(cornerRadius: 25).fill(.ultraThinMaterial).frame(width: 82, height: 82)
-                .overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.7), lineWidth: 1))
+            RoundedRectangle(cornerRadius: 22).fill(tint.opacity(0.12))
+                .frame(width: 72, height: 72).rotationEffect(.degrees(-9))
+            RoundedRectangle(cornerRadius: 21).fill(.ultraThinMaterial).frame(width: 64, height: 64)
+                .overlay(RoundedRectangle(cornerRadius: 21).stroke(.white.opacity(0.7), lineWidth: 1))
                 .shadow(color: tint.opacity(0.12), radius: 18, y: 8)
-            Image(systemName: symbol).font(.system(size: 35, weight: .medium)).foregroundStyle(tint.gradient)
-            if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) { ChristmasHatView(size: 46).offset(x: 42, y: -42) }
+            Image(systemName: symbol).font(.system(size: 27, weight: .medium)).foregroundStyle(tint.gradient)
+            if snowEnabled && FestivalWindow.isActive(HotUpdateStore.shared.ui) { ChristmasHatView(size: 34).offset(x: 30, y: -30) }
         }.accessibilityHidden(true)
     }
 }

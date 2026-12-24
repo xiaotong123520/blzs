@@ -138,7 +138,7 @@ struct SnowCapView: View {
         landings = (0..<16).map { i in
             var rng = SeededRNG(seed: UInt64(i &* 40503 &+ 12345) &+ seed &* 0x9E3779B97F4A7C15)
             return Landing(x: 0.05 + rng.next() * 0.90,
-                           landY: 0.34 + rng.next() * 0.22,
+                           landY: 0.30 + rng.next() * 0.18,
                            cycle: 6.0 + rng.next() * 3.5,
                            phase: rng.next(),
                            r: 1.6 + rng.next() * 1.9)
@@ -156,7 +156,7 @@ struct SnowCapView: View {
                 }
             }
         }
-        .frame(height: 38)
+        .frame(height: 16)
         .padding(.horizontal, 6)
         .shadow(color: .black.opacity(0.10), radius: 3, y: 2)
         .allowsHitTesting(false)

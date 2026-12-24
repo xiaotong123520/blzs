@@ -1,6 +1,6 @@
 {
-  "version": 16,
-  "announcement": "平安夜快乐。热更新 v16：修复点评/Messenger图标。QQ/淘宝系统底栏仍需 iOS 27。",
+  "version": 17,
+  "announcement": "圣诞快乐 🎄🎄🎄 热更新 v17：节日/公告弹窗带10秒倒计时、分组默认全收起、积雪改薄。QQ/淘宝系统底栏仍需 iOS 27。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -162,7 +162,7 @@
         "subtitle": "全局开关",
         "visible": true,
         "drawer": true,
-        "defaultExpanded": true,
+        "defaultExpanded": false,
         "order": 1
       },
       {
@@ -171,7 +171,7 @@
         "subtitle": "二级分组 · 热更新方案",
         "visible": true,
         "drawer": true,
-        "defaultExpanded": true,
+        "defaultExpanded": false,
         "order": 2
       }
     ],
