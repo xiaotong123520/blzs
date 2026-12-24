@@ -211,12 +211,24 @@ struct ProbeModuleView: View {
                         .font(.footnote).foregroundStyle(.secondary).lineSpacing(4)
                 }
                 searchField
-                ForEach(filteredApps) { app in
-                    NavigationLink {
-                        ProbeAppDetailView(app: app, model: model)
-                    } label: {
-                        appRow(app)
-                    }.buttonStyle(.plain)
+                // 分组：已适配（已验证正式键）/ 实验适配（自写方案，全软件）
+                ForEach([(GL("已适配"), filteredApps.filter { app in ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } }),
+                         (GL("实验适配（自写方案）"), filteredApps.filter { app in !ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } })],
+                        id: \.0) { group in
+                    if !group.1.isEmpty {
+                        HStack {
+                            Text(group.0).font(.title3.weight(.bold))
+                            Text("\(group.1.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Spacer()
+                        }.padding(.top, 6)
+                        ForEach(group.1) { app in
+                            NavigationLink {
+                                ProbeAppDetailView(app: app, model: model)
+                            } label: {
+                                appRow(app)
+                            }.buttonStyle(.plain)
+                        }
+                    }
                 }
                 if filteredApps.isEmpty {
                     Text(GL("没有匹配的 App")).font(.subheadline).foregroundStyle(.secondary)
@@ -273,6 +285,7 @@ struct ProbeModuleView: View {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             HStack(spacing: 6) {
+                badge(ProbeCatalog.verifiedApps.contains { $0.bundleID == app.bundleID } ? GL("已适配") : GL("实验适配"), color: .green)
                 badge(GL("强行写入"), color: .orange)
                 badge(GL("只读扫描"), color: tint)
                 badge(GL("备份还原"), color: tint)

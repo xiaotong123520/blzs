@@ -941,14 +941,13 @@ struct ProbeStore {
             || k.contains("adaptive_layout") || k.contains("new_ui") || k.contains("solarium")
             || k.hasPrefix("com.apple.swiftui.")
     }
-    /// 实际写入的候选键：悬浮播放栏 App 排除冲突键；
-    /// com.apple.SwiftUI.* 系统键对所有 App 都不再写进单个偏好（归系统 Solarium 模块）。
+    /// 实际写入的候选键（2.5.3 全软件方案）：所有 App 一律排除冲突键
+    /// （tabbar/redesign/adaptive/new_ui/solarium/com.apple.SwiftUI.*），
+    /// 只写纯 liquid_glass/glass/duo/foldable 命名键，避免玻璃底栏盖住
+    /// 悬浮播放栏、底栏按钮点不开。没有公开代码的软件也用这套自写方案适配。
     static func experimentKeys(for bundle: String) -> [String] {
-        experimentCandidateKeys.filter { key in
-            if key.hasPrefix("com.apple.SwiftUI.") { return false }
-            if floatingPlayerBundleIDs.contains(bundle), isConflictKey(key) { return false }
-            return true
-        }
+        _ = bundle
+        return experimentCandidateKeys.filter { !isConflictKey($0) }
     }
 
     /// 定点修复底部播放栏点不开：只删冲突键，保留其它实验键，不做整文件还原。
