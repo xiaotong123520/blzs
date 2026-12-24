@@ -99,9 +99,13 @@ final class TaobaoAppModel: ObservableObject {
             let raw = (restore ? TaobaoGlassRestoreOriginal(root) : TaobaoGlassSetEnabled(root, value)) as NSDictionary
             return (raw["ok"] as? Bool ?? false, raw["message"] as? String ?? GL("淘宝设置失败"))
         }
-        append(reply.1)
+        // 淘宝系统液态底栏需 iOS 27 才渲染（docs/IMPLEMENTATION.md）；iOS 26 写成功也不生效，别误导。
+        let gated = reply.0 && value && !restore
+            && ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
+        let shown = gated ? GL("键已写入，当前系统不生效：淘宝系统底栏需要 iOS 27") : reply.1
+        append(shown)
         let snapshot = await GlassWorker.shared.run { TaobaoSnapshot(TaobaoGlassInspect(root) as NSDictionary) }
         if snapshot.ok { apply(snapshot) }
-        if reply.0 { message = reply.1 } else { error = reply.1 }
+        if reply.0 { message = shown } else { error = shown }
     }
 }
