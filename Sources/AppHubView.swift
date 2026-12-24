@@ -124,7 +124,8 @@ struct AppHubView: View {
                     Text(GL("hotd0g 不要求专用权限，但签名里的 application-identifier 应与实际 Bundle ID 一致；iOS 18 和 iOS 27 通常还需要一枚本地 FileProvider 书签，可在任一应用的“连接与签名设置”里选择“我的 iPhone”文件夹完成。"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section(GL("开源许可")) {
+                Section(
+                        GL("开源许可")) {                    Link(GL("玻璃助手 · 作者 Tong · 微信 CintaLt"), destination: URL(string: "https://github.com/xiaotong123520/blzs")!).foregroundStyle(.blue)
                     Link(GL("WCDuoGlass · 上游项目"), destination: URL(string: "https://github.com/PIE-xu/WCDuoGlass")!)
                     Link(GL("WBDuoGlass · 作者 QQ1828848182"), destination: URL(string: "https://github.com/QQ1828848182/WBDuoGlass")!)
                     Link(GL("WQ Files · hotd0g 接入参考"), destination: URL(string: "https://github.com/kolbicz/WQFiles")!)
