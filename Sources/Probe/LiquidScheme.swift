@@ -38,6 +38,7 @@ enum LiquidScheme {
         }
         out += patternKeys(bundle: bundle)
         out += vendorKeys(bundle: bundle)
+        out += officialFamilyKeys(bundle: bundle)
         var seen = Set<String>()
         return out.filter { !ProbeStore.isConflictKey($0) && seen.insert($0).inserted }
     }
@@ -86,6 +87,31 @@ enum LiquidScheme {
         for token in brandTokens(bundle) {
             out += ["\(token).liquid_glass", "\(token).glass.enabled",
                     "com.\(token).liquid_glass_enabled", "\(token)_clicfg_liquid_glass_enabled"]
+        }
+        return out
+    }
+
+    /// 所有官方适配家族推导（方法来自已验证模块，键名自写猜测）：
+    /// 腾讯 clicfg/UnitedConfig、字节 AWE/ab、阿里 orange、Meta mc、
+    /// Google coldConfig、B站 dd.、点评 enable_home_、XHS ios_adapter、
+    /// 微博 WBAB、京东 JDTheme、X PersistedGate、企业微信 LegacyForce。
+    static func officialFamilyKeys(bundle: String) -> [String] {
+        var out = [
+            "wbab_liquid_glass_enabled", "WBABLiquidGlassEnabled",
+            "jd_liquid_glass_enabled", "JDThemeLiquidGlassEnabled",
+            "halo_liquid_glass_enabled", "enable_halo_liquid_glass",
+            "ios_home_liquid_glass_adapter", "ios_search_liquid_glass_adapter",
+            "ios_profile_liquid_glass_adapter", "ios_detail_liquid_glass_adapter",
+            "ios_im_liquid_glass_enable", "ios_live_liquid_glass_enable",
+            "dd.liquid_glass", "dd.glass_effect.enabled",
+            "mc_overrides_liquid_glass", "ig_liquid_glass_enabled",
+            "fb_liquid_glass_enabled", "yt_liquid_glass_enabled",
+            "youtube_liquid_glass_enabled", "coldconfig_liquid_glass_enabled"
+        ]
+        for token in brandTokens(bundle) {
+            out += ["\(token)_wbab_liquid_glass", "\(token)_halo_liquid_glass",
+                    "\(token)_orange_liquid_glass", "\(token)_awe_liquid_glass",
+                    "\(token)_mc_liquid_glass", "\(token)_cold_liquid_glass"]
         }
         return out
     }

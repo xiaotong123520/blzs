@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "announcement": "玻璃助手 2.6.0：首页已适配/实验适配分组，实验二级分类；网易云未实现液态，方案走热更新。",
+  "version": 3,
+  "announcement": "玻璃助手 2.6.5：首页分组/二级分类、真实图标、清理缓存；官方适配推导方案热更新。",
   "experimentKeys": [],
   "extraApps": [],
   "appSchemes": {
@@ -28,7 +28,115 @@
         "music_liquid_glass",
         "player_liquid_glass",
         "mini_player_glass",
-        "floating_player_glass"
+        "floating_player_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.ss.iphone.ugc.Aweme": {
+      "name": "抖音",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "视频直播",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.xunmeng.pinduoduo": {
+      "name": "拼多多",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "购物生活",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.meituan.imeituan": {
+      "name": "美团",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "购物生活",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.zhihu.ios": {
+      "name": "知乎",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "社交聊天",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.tencent.QQMusic": {
+      "name": "QQ音乐",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "音乐音频",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.kugou.kugou1002": {
+      "name": "酷狗音乐",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "音乐音频",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
+      ]
+    },
+    "com.jiangjia.gif": {
+      "name": "快手",
+      "status": "experimental",
+      "group": "experiment",
+      "category": "视频直播",
+      "note": "未实现液态：按官方适配家族推导的实验方案，热更新更新，未保证生效。",
+      "keys": [
+        "liquid_glass",
+        "liquidGlassEnabled",
+        "enable_liquid_glass",
+        "ios_liquid_glass_adapter_enable",
+        "clicfg_ios26_liquid_glass_enabled",
+        "enable_home_liquid_glass"
       ]
     }
   }
